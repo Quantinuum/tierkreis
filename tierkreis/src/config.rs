@@ -14,7 +14,7 @@ use miette::{Context, IntoDiagnostic};
 use crate::runtime::RuntimeConfig;
 
 /// Default file name
-pub const CONFIG_FILE_NAME: &str = "runtime.toml";
+pub const CONFIG_FILE_NAME: &str = "tierkreis.toml";
 /// Fallback env var
 pub const CONFIG_ENV_VAR: &str = "TKR_CONFIG";
 /// Fallback file name for the runtime configuration.

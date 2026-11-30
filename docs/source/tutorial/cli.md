@@ -30,11 +30,10 @@ uv run tkr init project [OPTIONS]
 
 **Description:**
 This command initializes the directory structure for a Tierkreis project, including directories for graphs and workers. You can customize the default locations for these resources.
-It also creates a default `runtime.toml` in the current directory if one does
+It also creates a default `tierkreis.toml` in the current directory if one does
 not already exist. Configure asset storage and runtime state in this file; see
 the [runtime configuration reference](../executors/index.md) for the full
-specification. An existing `tierkreis.toml` can instead be selected with
-`--config` when running a workflow.
+specification.
 
 **Options:**
 
@@ -152,7 +151,7 @@ Pending telemetry is flushed before the CLI exits, including after failures.
 
 ```bash
 uv run tkr run -g my_project.graphs.he:workflow -i he_input.json \
-  --config runtime.toml --profile local --timeout 86400 -o
+  --config tierkreis.toml --profile local --timeout 86400 -o
 ```
 
 **Graph Specification:**
@@ -270,7 +269,7 @@ Relative configuration paths resolve from the current working directory.
 uv run tkr serve
 
 # Use an explicit configuration and port
-uv run tkr serve --config runtime.toml --port 3001
+uv run tkr serve --config tierkreis.toml --port 3001
 
 # Bind on a coordinator's network interface (secure access externally)
 uv run tkr serve --host 0.0.0.0

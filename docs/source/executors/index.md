@@ -4,6 +4,9 @@ The runtime configuration specifies storage, executors, state, logging, and
 resource-profile settings. Workflows refer to execution contexts defined by
 resource profiles.
 
+See [runtime files and execution states](../tutorial/runtime_state.md) for
+the default on-disk layout and workflow/node event states.
+
 ```{toctree}
 :maxdepth: 1
 :hidden:
@@ -13,12 +16,10 @@ hpc.md
 
 ## Configuration file
 
-The runtime discovers `runtime.toml` in the current directory or its ancestors,
-then checks `TKR_CONFIG`, then `~/.tierkreis/runtime.toml`. A file with another
-name, such as `tierkreis.toml`, can be supplied explicitly or through
-`TKR_CONFIG`. Python's `new_default()` uses built-in defaults rather than
-loading this file; use `load_runtime_config()` and `new_from_config()` to load
-it.
+The runtime discovers `tierkreis.toml` in the current directory or its
+ancestors, then checks `TKR_CONFIG`, then `~/.tierkreis/tierkreis.toml`.
+Python's `new_default()` uses built-in defaults rather than loading this file;
+use `load_runtime_config()` and `new_from_config()` to load it.
 
 The following tables list the supported fields. Required fields must be
 present when deserializing a configuration file.
