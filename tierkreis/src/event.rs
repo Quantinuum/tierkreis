@@ -277,6 +277,8 @@ pub async fn send_running(
     workflow_run_id: Uuid,
     attempt: u32,
     loc: Location,
+    stdout_log_path: Option<PathBuf>,
+    stderr_log_path: Option<PathBuf>,
 ) -> miette::Result<()> {
     let event = RuntimeEvent::WorkflowRun {
         workflow_run_id,
@@ -285,8 +287,8 @@ pub async fn send_running(
             loc,
             status: NodeStatus::Running {
                 state_update: Some(RunningStateUpdate::TaskStarted {
-                    stdout_log_path: None,
-                    stderr_log_path: None,
+                    stdout_log_path,
+                    stderr_log_path,
                 }),
             },
             name: None,

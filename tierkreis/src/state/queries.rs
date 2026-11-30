@@ -335,7 +335,7 @@ pub fn update_node_state<'a>(
                         excluded(ns::stdout_log_path),
                         ns::stdout_log_path,
                     )),
-                    ns::stdout_log_path.eq(coalesce_text(
+                    ns::stderr_log_path.eq(coalesce_text(
                         excluded(ns::stderr_log_path),
                         ns::stderr_log_path,
                     )),

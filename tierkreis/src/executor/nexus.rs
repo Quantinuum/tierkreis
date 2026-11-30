@@ -251,6 +251,8 @@ async fn monitor_task(
                                 workflow_run_id,
                                 attempt,
                                 task_loc.clone(),
+                                None,
+                                None,
                             )
                             .await?;
                         }
