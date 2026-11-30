@@ -1,12 +1,13 @@
 // `Insertable` generates a `&Option<&T>` which gets flagged by clippy.
 #![allow(clippy::ref_option_ref)]
 #![allow(missing_docs)]
+use chrono::NaiveDateTime;
+use diesel::prelude::*;
+
 use crate::location::Location;
 use crate::state::schema::{
     node_outputs, node_states, workflow_run_attempts, workflow_run_inputs, workflow_runs, workflows,
 };
-use chrono::NaiveDateTime;
-use diesel::prelude::*;
 
 // -----------------------------------------------------------------------------
 // Workflows
@@ -153,8 +154,8 @@ pub struct UpsertNodeState<'a> {
     pub error_detail: Option<&'a str>,
     pub handle: Option<&'a str>,
     pub execution_context: Option<&'a str>,
-    pub stdout_log_path: Option<&'a str>,
-    pub stderr_log_path: Option<&'a str>,
+    pub stdout_log_path: Option<String>,
+    pub stderr_log_path: Option<String>,
 }
 
 // -----------------------------------------------------------------------------

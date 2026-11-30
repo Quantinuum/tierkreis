@@ -658,6 +658,8 @@ impl WorkflowRunState for InMemoryWorkflowRunState {
                             state.error = None;
                             state.error_detail = None;
                             state.handle = None;
+                            state.stdout_log_path = None;
+                            state.stderr_log_path = None;
                         }
                         if let Some(index) = node_copy_filter.reset_loop_index.get(loc) {
                             state.loop_index = Some(*index);
@@ -744,6 +746,20 @@ fn handle_node_events(
             } => {
                 if node_state.running_time.is_none() {
                     node_state.running_time = Some(now);
+                }
+            }
+            crate::event::NodeStatus::Running {
+                state_update:
+                    Some(RunningStateUpdate::TaskStarted {
+                        stdout_log_path,
+                        stderr_log_path,
+                    }),
+                ..
+            } => {
+                if node_state.running_time.is_none() {
+                    node_state.running_time = Some(now);
+                    node_state.stdout_log_path = stdout_log_path;
+                    node_state.stderr_log_path = stderr_log_path;
                 }
             }
             crate::event::NodeStatus::Running {

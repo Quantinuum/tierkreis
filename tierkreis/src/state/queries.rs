@@ -1332,8 +1332,8 @@ fn build_new_upsert_node_state<'a>(
         error: row.error.as_deref(),
         error_detail: row.error_detail.as_deref(),
         execution_context: row.execution_context.as_deref(),
-        stdout_log_path: row.stdout_log_path.as_deref(),
-        stderr_log_path: row.stderr_log_path.as_deref(),
+        stdout_log_path: row.stdout_log_path.clone(),
+        stderr_log_path: row.stderr_log_path.clone(),
     }
 }
 
