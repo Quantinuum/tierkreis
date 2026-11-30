@@ -32,11 +32,6 @@ Let's set up a new project and install Tierkreis.
 uv init
 uv add tierkreis
 ```
-The Tierkreis Visualizer is a separate package, so we'll install that too.
-```bash
-uv add tierkreis-visualization
-```
-
 The Tierkreis package includes CLI tool called `tkr`.  The best way to
 start a new Tierkreis development is using this tool to create a
 suitable project directory.
@@ -58,8 +53,9 @@ To make the examples run locally you need to install the workers first:
 ```bash
 uv add tkr-aer-worker-impl tkr-pytket-worker-impl
 ```
-
-**TODO: make sure these packages exist.** 
+```{note}
+You can check these workers exist in your local environment by running `uv run tkr-pytket-worker`
+```
 
 ## The Default Project
 The `tkr init project` command creates a directory structure like this:

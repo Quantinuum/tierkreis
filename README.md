@@ -55,7 +55,7 @@ uv add tierkreis
 uv run tkr init project
 ```
 
-You can then run the generated example graph at `tkr/graphs.main.py`.
+You can then run the generated example graph at `tkr/graphs/main.py`.
 
 ```bash
 uv run tkr/graphs/main.py
@@ -64,8 +64,8 @@ uv run tkr/graphs/main.py
 ## Packages
 
 - **Tierkreis**: the core functionality `uv add tierkreis`
-- **Tierkreis Visualization**: A simple web visualization tool for debugging workflows `uv add tierkreis-visualization`
-- **Tierkreis Workers**: A collection of commonly used workers `uv add tkr-<name>-worker`
+- **Visualization**: Use `tkr serve` to inspect persisted workflows; see the [visualizer guide][docs-visualization].
+- **Tierkreis Workers**: Worker APIs use `tkr-<name>-worker`; install the matching `tkr-<name>-worker-impl` package to run them.
   - Qiskit Aer
   - Quantinuum Nexus
   - Quantinuum Pytket
@@ -125,6 +125,7 @@ This project is licensed under Apache License, Version 2.0 ([LICENSE][] or http:
 
 [docs-home]: https://quantinuum.github.io/tierkreis/
 [docs-getting-started]: https://quantinuum.github.io/tierkreis/tutorial/index.html
+[docs-visualization]: https://quantinuum.github.io/tierkreis/tutorial/visualization.html
 [uv]: https://docs.astral.sh/uv/
-[LICENSE]: https://github.com/Quantinuum/tierkreis/blob/main/LICENCE
+[LICENSE]: https://github.com/Quantinuum/tierkreis/blob/main/LICENSE
 [tutorial]: https://github.com/Quantinuum/tierkreis-tutorial

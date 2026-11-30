@@ -62,7 +62,7 @@ def compile_run_single():
             optimisation_level=g.const(2),
         )
     )
-    res = g.task(run_circuit(compiled_circuit, g.inputs.n_shots. g.inputs.backend))
+    res = g.task(run_circuit(compiled_circuit, g.inputs.n_shots, g.inputs.backend))
     return g.finish_with_outputs(res)
 
 circuit = ...your circuit here...
