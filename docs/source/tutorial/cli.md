@@ -30,6 +30,11 @@ uv run tkr init project [OPTIONS]
 
 **Description:**
 This command initializes the directory structure for a Tierkreis project, including directories for graphs and workers. You can customize the default locations for these resources.
+It also creates a default `runtime.toml` in the current directory if one does
+not already exist. Configure asset storage and runtime state in this file; see
+the [runtime configuration reference](../executors/index.md) for the full
+specification. An existing `tierkreis.toml` can instead be selected with
+`--config` when running a workflow.
 
 **Options:**
 
@@ -38,7 +43,6 @@ This command initializes the directory structure for a Tierkreis project, includ
 | `--project-directory` | PATH | `.` (current directory) | Root directory for the project |
 | `--graphs-directory` | PATH | `./tkr/graphs` | Location where workflow graphs are stored |
 | `--worker-directory` | PATH | `./tkr/workers` | Location where worker implementations are stored |
-| `--default-checkpoint-directory` | PATH | `~/.tierkreis/checkpoints` | Where workflow checkpoints are saved. Also sets the `TKR_DIR` environment variable for the current shell |
 
 **Examples:**
 
@@ -51,13 +55,6 @@ uv run tkr init project \
   --project-directory ./my-project \
   --graphs-directory ./my-graphs \
   --worker-directory ./my-workers
-
-# Set a custom checkpoint directory
-uv run tkr init project \
-  --default-checkpoint-directory /data/checkpoints
-
-# Persist checkpoint directory (add to shell config file, e.g., ~/.bashrc or ~/.zshrc)
-export TKR_DIR=/data/checkpoints
 ```
 
 ### tkr init worker
@@ -80,7 +77,7 @@ Use `--external` to generate an example typespec file instead for non-Python wor
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `-n, --worker-name` | STRING | — | Name of the worker to create |
-| `--worker-directory` | PATH | `./tkr/workers` | Override the default worker directory |
+| `--worker-directory` | PATH | Auto-discovered | Directory for workers. If omitted, the CLI searches the repository for a `tkr/workers` directory. |
 | `--external` | FLAG | False | Generate an external (non-Python) worker with IDL file |
 
 **Examples:**
@@ -114,7 +111,7 @@ This is **required** after creating or modifying worker interfaces.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--worker-directory` | PATH | `./tkr/workers` | Directory to search for workers |
+| `--worker-directory` | PATH | Auto-discovered | Directory to search for workers. If omitted, the CLI searches the repository for a `tkr/workers` directory. |
 | `--api-file-name` | PATH | `./api/api.py` | Output location for generated API stubs (relative to worker directory) |
 
 ```{warning}
