@@ -84,6 +84,9 @@ document. It contains the function name and the paths of every input and
 expected output. The worker reads values from the paths in `inputs` and writes
 results to the matching paths in `outputs`. Shell workers can use a JSON tool
 such as `jq`; workers in other languages can use their standard JSON parser.
+Use the paths as supplied in the call document. External workers should report
+success or failure through their process exit status; the other call-document
+fields are runtime coordination details.
 
 ### Errors and Logging
 
@@ -149,10 +152,10 @@ void parse_input(const json &call_args, std::vector<int> &input_data)
     if (key != "value")
       continue; // we only want to load value
 
-    auto abs_path = CHECKPOINTS_DIRECTORY + path.template get<std::string>();
-    std::cout << "parsing input: " << key << " at: " << abs_path << std::endl;
+    auto input_path = path.template get<std::string>();
+    std::cout << "parsing input: " << key << " at: " << input_path << std::endl;
     json data;
-    parse_json(abs_path, data);
+    parse_json(input_path, data);
     std::cout << "Read data" << data << std::endl;
     auto tmp = data.template get<std::string>();
     std::vector<int> ret = json::parse(tmp);
@@ -170,7 +173,7 @@ void write_output(const json &call_args, const std::vector<int> &gathered_data)
     if (key != "value")
       continue; // we only want to write value
     std::cout << "writing output: " << key << " at: " << path << std::endl;
-    auto out_path = CHECKPOINTS_DIRECTORY + path.template get<std::string>();
+    auto out_path = path.template get<std::string>();
     std::ofstream output_file(out_path);
     if (!output_file.is_open())
     {
@@ -183,15 +186,5 @@ void write_output(const json &call_args, const std::vector<int> &gathered_data)
     output_file.close();
   }
 
-  auto done_file_path = CHECKPOINTS_DIRECTORY + call_args["done_path"].template get<std::string>();
-  std::ofstream done_file(done_file_path);
-  if (done_file.is_open())
-  {
-    done_file.close();
-  }
-  else
-  {
-    std::cerr << "Error: Could not create done file at " << done_file_path << std::endl;
-  }
 }
 ```

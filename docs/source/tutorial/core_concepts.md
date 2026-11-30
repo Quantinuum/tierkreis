@@ -41,17 +41,23 @@ attempt number.
 ```python
 from tierkreis.runtime import new_default
 
-runtime = await new_default()
+runtime = await new_default()  # create the runtime
 with runtime:
-    workflow_id = await runtime.save_workflow("example", workflow)
-    run_id = await runtime.start_new_run(workflow_id, inputs)
-    await runtime.wait_for(run_id)
-    outputs = await runtime.get_outputs(run_id)
+    workflow_id = await runtime.save_workflow(
+        "example", workflow
+    )  # register a workflow
+    run_id = await runtime.start_new_run(
+        workflow_id, inputs
+    )  # create a new run, by default on attempt 0
+    await runtime.wait_for(run_id)  # wait for the run to complete
+    outputs = await runtime.get_outputs(run_id)  # read its outputs
 ```
 
-`new_default()` loads the discovered `tierkreis.toml`, or creates the default
-configuration. `new_in_memory()` is useful for builtin-only tests, while
-`new_sqlite_memory()` keeps SQL state without writing a database file.
+`new_default()` uses the built-in runtime configuration;
+Use `load_runtime_config()` and `new_from_config()` to
+load the discovered configuration or an explicitly selected file.
+`new_in_memory()` is useful for builtin-only tests, while `new_sqlite_memory()`
+keeps SQL state without writing a database file.
 
 `get_outputs()` decodes JSON-compatible results into Python values. For binary
 formats, `get_raw_outputs()` returns a dictionary mapping output names to their
