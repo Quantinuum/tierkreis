@@ -1,51 +1,22 @@
 # Visualization
 
-To aid development, `tierkreis` provides an visualizer.
-It can be installed with
+Tierkreis includes a browser-based visualizer. To inspect persisted workflows
+and runs, start the runtime server with:
 
-```
-pip install tierkreis-visualization
-```
-
-The runtime server can be invoked as:
-
-```
-tkr serve
+```sh
+uv run tkr serve
 ```
 
-It listens on port 3000 by default and reads workflows and runs from the
-configured runtime state.
+The server listens on port 3000 by default and reads workflows and runs from
+the configured persistent SQLite runtime state (`tierkreis.toml`). See the [CLI guide](cli.md)
+for configuration options.
 
 ## Running the visualizer
 
 The visualizer is browser based and can be accessed at:
 [http://localhost:3000](http://localhost:3000)
 
-Programmatically the server can be run from python
-
-```py
-from tierkreis_visualization.main import start
-
-start()
-```
-
-Alternatively you can visualize a graph that is still under construction using the syntax
-
-```bash
-uv run tkr-vis-graph <PATH_TO_PYTHON_FILE>:<VARIABLE_CONTAINING_GRAPH>
-```
-
-For example one could run the following command from the root of the Tierkreis repo
-if we have a graph `outer_g` in a file `defaults.py` (taken from ])
-
-```bash
-uv run tkr-vis-graph /defaults.py:outer_g
-```
-
-which will show one of the examples in the Tierkreis repo as a partially constructed graph.
-If you delete the optional 'extra' output on line 62 then the browser will live reload displaying the updated graph.
-
-Programmatically this is available through:
+To visualize a graph that is still being constructed, use the Python API:
 
 ```py
 from tierkreis.builder import Graph
@@ -57,6 +28,12 @@ visualize_graph(graph)
 
 which will block the execution.
 Reloading is not available through the programming interface.
+
+Visualizing workflows and their runs through the cli
+```sh
+uv run tkr serve
+```
+This requires a configured permanent runtime storage which can be set with `--profile`.
 
 ## Usage
 
