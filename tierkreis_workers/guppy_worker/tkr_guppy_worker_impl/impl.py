@@ -29,7 +29,7 @@ def _deserialize_emulator_result(result: Any) -> EmulatorResult:
     return EmulatorResult(shots)
 
 
-Result = Annotated[
+type Result = Annotated[
     EmulatorResult,
     Serializer(_serialize_emulator_result, "json"),
     Deserializer(_deserialize_emulator_result, "json"),

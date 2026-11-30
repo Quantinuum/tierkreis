@@ -580,17 +580,15 @@ impl Executor for NexusExecutor {
                     let project_name: String = extract_json_input(&mut inputs, "project_name")?;
                     let job_name: String = extract_json_input(&mut inputs, "job_name")?;
                     let n_shots: u64 = extract_json_input(&mut inputs, "n_shots")?;
+                    let hugr_package: Vec<u8> = extract_json_input(&mut inputs, "hugr_package")?;
 
                     let project_data = self
                         .client
                         .find_or_create_project_data(&project_name, Some("trying new executor"))
                         .await?;
 
-                    let hugr_package = inputs
-                        .get("hugr_package")
-                        .ok_or_else(|| miette!("Missing input: hugr_package"))?;
                     let hugr_id = self
-                        .upload_hugr(project_data.id(), &job_name, hugr_package)
+                        .upload_hugr(project_data.id(), &job_name, &hugr_package)
                         .await?;
 
                     self.start_single_job(project_data.id(), &job_name, hugr_id, n_shots)
@@ -727,7 +725,12 @@ mod tests {
         let package = Package::new([hugr]);
         let mut buf = Vec::new();
         write_envelope(&mut buf, &package, EnvelopeConfig::binary()).into_diagnostic()?;
-        let hugr_asset_spec = save_asset(registry, "memory", buf).await?;
+        let hugr_asset_spec = save_asset(
+            registry,
+            "memory",
+            serde_json::to_vec(&buf).into_diagnostic()?,
+        )
+        .await?;
         Ok(hugr_asset_spec)
     }
 
