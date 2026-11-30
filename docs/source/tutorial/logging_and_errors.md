@@ -27,12 +27,11 @@ and locations paused at breakpoints. For lower-level debugging,
 name, and execution context for the requested location strings.
 
 Set `-v` on `tkr run`, or call `config.set_log_level("debug")` before
-`new_from_config(config)`, to enable runtime debug logging. Worker logs remain
-owned by the selected executor or remote service.
+`new_from_config(config)`, to enable runtime debug logging. 
 
 ## Restarting failed or selected work
 
-Restarting creates a new attempt and leaves the source attempt unchanged. With
+Restarting a workflow run creates a new attempt and leaves the source attempt unchanged. With
 no locations, every errored node is restarted. Supplying locations restarts
 those nodes and transitively invalidates their dependent results:
 

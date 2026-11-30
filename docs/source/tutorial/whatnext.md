@@ -33,8 +33,6 @@ Documents on writing workers that provide additional tasks. For a general overvi
 
 [Complex types in Tierkreis Python workers](../worker/complex_types.md)
 
-[Tierkreis prebuild workers](../worker/native_workers/index.md)
-
 [External workers with an IDL](../worker/external_workers.md)
 
 ## Executors
