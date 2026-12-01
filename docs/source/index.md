@@ -5,7 +5,7 @@
 ```{toctree}
 :maxdepth: 3
 :caption: Beginners Guide
-tutorial/motivation.md
+tutorial/getting_started.md
 tutorial/index
 ```
 

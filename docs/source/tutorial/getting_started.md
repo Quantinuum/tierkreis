@@ -18,7 +18,7 @@ Tierkreis consist of multiple packages:
     - `tkr-*-worker`: **only the API**
     - `tkr-*-worker-impl`: API + Implementation 
 
-The libraries can be installed with `pip` but we recommend using [uv](https://docs.astral.sh/uv/) read more in the [Getting Started](./index.md) docs.
+The libraries can be installed with `pip` but we recommend using [uv](https://docs.astral.sh/uv/) read more in the [Beginners' tutorial](./index.md) docs.
 
 ```
 uv add tierkreis
@@ -69,7 +69,7 @@ with runtime:
 
 
 Most useful quantum computing algorithms combine classical and quantum tasks.
-Examples include, QSCI, QM/MM methods, QMCMC and other algorithms.
+Examples include QSCI[^1], QM/MM[^2] methods, QMCMC[^3], and other algorithms.
 Therefore, they operate in a __hybrid__ paradigm which connect classical and quantum resources.
 Implementing hybrid algorithms proposes multiple challenges.
 1. Heterogeneous Hardware: A multitude of hardware has to be supported. 
@@ -83,7 +83,7 @@ Some of its core features are listed below:
 
 | WMS       | Multi-Language | Hardware Profiles | HPC-Support | Visualization | Monitoring and Reporting | Proprietary Workers |
 | --------- | :------------: | :---------------: | :---------: | :-----------: | :----------------------: | :-----------------: |
-| tierkreis |       ✔        |       ✔           |      ✔      |       ✔       |            ✔             |          ✔          |
+| tierkreis |       [✔](../worker/external_workers.md)       |       [✔](../executors/contexts.md)           |      [✔](../executors/hpc.md)      |       [✔](../tutorial/visualization.md)       |            [✔](../tutorial/logging_and_errors.md)             |          ✔          |
 
 1. Multi-Language: Workers in any programming language are supported with a lightweight wrapper.
 2. Hardware Profiles: Run the same workflow locally, in HPC centers or in the cloud, by simply switching the harwdware profiles.
@@ -95,10 +95,15 @@ Automatic checkpoints help recover after errors without recomputing previous tas
 
 ## Quick Start & Additional Material
 
-To get up to speed with tierkreis we recommend the [Beginners Tutorial](./index.md).
+To get up to speed with tierkreis we recommend the [Beginners' Tutorial](./index.md).
 It will guide you through the core concepts of Tierkreis, how to construct graphs, define workers, and execute them.
 For more advanced topics see the specific contents below.
 
 
 - A small demo tutorial presented at QCUF 2026 can be found in [this](https://github.com/Quantinuum/tierkreis-tutorial) repository.
 - An implementation of multiple workflows in the contoext of the openQSE SC 26 Demo can be found [here](https://github.com/Quantinuum/tierkreis-sc-demo)
+
+
+[^1]: [Quantum-selected Configuration Interaction](https://arxiv.org/abs/2302.11320)
+[^2]: [Quantum Mechanics / Molecular Mechanics](https://doi.org/10.1016/0022-2836(76)90311-9)
+[^3]: [Quantum Markov Chain Monte Carlo](https://doi.org/10.1088/2058-9565/ac546a)
