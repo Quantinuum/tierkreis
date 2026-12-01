@@ -1,13 +1,8 @@
 # Beginners' Tutorial
 
-This tutorial will quickly show you the basics of using Tierkreis to
-build and run a simple workflow.  If you follow the whole sequence of
-lessons you will have learned enough to get started on your own
-projects straight away.
-
-Tierkreis can do many things that are not covered in this short
-tutorial.  For more in depth information, and more advanced topics,
-please refer to the [User Guide](core_concepts.md) or the [API Reference](../apidocs/index).
+Start here to create and run a local Tierkreis project, then build your own
+workflow and add worker tasks. The first run needs no quantum hardware,
+service credentials, or HPC cluster.
 
 ```{toctree}
 :hidden:
@@ -20,48 +15,94 @@ please refer to the [User Guide](core_concepts.md) or the [API Reference](../api
 whatnext.md
 ```
 
-## Before you begin
+## 1. Create a project
 
-Tierkreis is based on Python, and we strongly recommend using the 
-[uv package manager](https://docs.astral.sh/uv/).  
-You can use Tierkreis without `uv`, it's just more complex and
-difficult.  For this tutorial we assume you have it available.
+Install [uv](https://docs.astral.sh/uv/) and use Python 3.12 or newer. In an
+empty directory, run:
 
-Let's set up a new project and install Tierkreis.
 ```bash
 uv init
 uv add tierkreis
-```
-The Tierkreis Visualizer is a separate package, so we'll install that too.
-```bash
-uv add tierkreis-visualization
-```
-
-The Tierkreis package includes CLI tool called `tkr`.  The best way to
-start a new Tierkreis development is using this tool to create a
-suitable project directory.
-```bash
 uv run tkr init project
 ```
 
-This will set up the basic project, described below.  From here you
-can run an example graph as test, using the CLI:
+This creates a sample graph and worker, input file, and a `tierkreis.toml`
+configuration. The generated worker is added to the project automatically.
+See the [CLI guide](cli.md) for the available project options
+and the [runtime configuration reference](../executors/index.md) for storage
+and executor settings.
+
+## 2. Run the sample workflow
+
+From the project directory, run:
+
 ```bash
 uv run tkr run -o
 > value: 1
 ```
 
-### Setting up prepackaged workers
+The sample reads `{"value": 1}` from `workflow_inputs.json`, passes it to the
+generated worker task, and prints `1`. Try changing the input value and running
+the command again.
 
-Throughout the tutorial we're going to use some prepackade worker and define your own.
-To make the examples run locally you need to install the workers first:
-```bash
-uv add tkr-aer-worker-impl tkr-pytket-worker-impl
-```
+The main files to explore are:
 
-**TODO: make sure these packages exist.** 
+| File | Purpose |
+| --- | --- |
+| `tkr/graphs/main.py` | Builds the workflow from its inputs, tasks, and outputs. |
+| `tkr/workers/example_worker/tkr_example_worker_impl/impl.py` | Implements the sample worker task. |
+| `tkr/workers/example_worker/api/api.py` | Generated task definitions used when building the graph. |
+| `workflow_inputs.json` | Supplies inputs to `tkr run`. |
+| `tierkreis.toml` | Configures runtime state, asset storage, and executors. |
 
-## The Default Project
+If the run fails, check that you are in the project directory and that
+`uv run tkr init project` completed successfully. Use `uv run tkr run -o -v`
+for more diagnostics, then see [logging and errors](logging_and_errors.md).
+
+## 3. Build your first graph
+
+Follow [Lesson 1: a first workflow](../examples/first_graph.ipynb) to build
+and run a graph using built-in tasks. The page can be read in the
+documentation; to run the notebook locally, download it or use the
+[repository examples](tutorials.md), and select a
+Jupyter kernel with Tierkreis installed.
+
+## 4. Add worker tasks
+
+A worker's **API package** provides task definitions for constructing graphs;
+its **implementation package** supplies the executable tasks used at runtime.
+For example, `tkr-aer-worker` provides the API, while
+`tkr-aer-worker-impl` installs the implementation and depends on the API.
+The generated example worker already has both.
+
+Continue with these lessons:
+
+1. [Write a pytket worker](../examples/pytket_graph.ipynb): requires pytket,
+   pytket-qiskit, and sympy; its setup instructions describe installing them.
+   The [Guppy lesson](../examples/guppy_graph.ipynb) extends that worker and
+   also requires guppylang and hugr.
+2. [Use prepackaged workers](../examples/storage_and_executors.ipynb): builds
+   on the pytket worker and runs a local Aer simulation. Install the worker
+   implementations first:
+
+   ```bash
+   uv add tkr-pytket-worker-impl tkr-aer-worker-impl
+   ```
+
+3. [Put it together](../examples/hamiltonian.ipynb): combines the preceding
+   worker and simulator examples.
+
+For worker authoring and regenerating task definitions after changing a
+worker interface, see the [worker guide](../worker/index.md).
+
+## Where next?
+
+See [advanced examples and prerequisites](tutorials.md), [core concepts](core_concepts.md),
+or [what next](whatnext.md) for graph, worker, and executor guides.
+
+
+## Details: The default project
+
 The `tkr init project` command creates a directory structure like this:
 ```
 project_root/
@@ -91,16 +132,9 @@ project_root/
 └── workflow_inputs.json
 ```
 
-This seems like a lot, but the default project contains a lot of
-things we won't need in this tutorial.  There are really two
-directories of note here: 
-* `graphs` contains the graphs that define your workflow.  Making
-  graphs is the main thing you will do when using Tierkreis.  We'll
-  tackle this topic in the [next lesson](../examples/first_graph.ipynb).  
-* `workers` is where we add custom functionality to the graph.  You
-  can think of a worker as a library that is available in your
-  workflow.  Code for your own workers will live here, as we describe
-  in [lesson 2](../examples/pytket_graph.ipynb) and the [worker advanced guide](../worker/index.md).
- 
-The summary above is fairly simplified; for a more information you may
-want to look at [core concepts](./core_concepts.md).
+After the tutorial you should be able to understand the structure behind this.
+```{note}
+The default layout contains graphs and workers in the same directory structure.
+This is not a strict requirement; projects can be only graphs importing workers
+or workers distributed separatetly.
+```

@@ -1445,7 +1445,10 @@ mod tests {
         let (workflow_graph, task_location) = submit_and_run_graph_with_task_location()?;
 
         let workflow_id = runtime.save_workflow(None, workflow_graph.clone()).await?;
-        let inputs = HashMap::from([("hugr_package".to_string(), hugr_package_bytes()?)]);
+        let inputs = HashMap::from([(
+            "hugr_package".to_string(),
+            serde_json::to_vec(&hugr_package_bytes()?).into_diagnostic()?,
+        )]);
         let (run_id, attempt) = runtime.start_new_run(workflow_id, inputs, None).await?;
         let workflow_run_state = runtime
             .state

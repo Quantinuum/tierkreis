@@ -14,6 +14,13 @@ type = "Subprocess"
 subprocess_storage_name = "file"
 output_storage_name = "file"
 
+[executors.nexus]
+type = "Nexus"
+output_storage_name = "file"
+
+[executors.nexus.client_config]
+tls_mode = "Default"
+host = "nexus.quantinuum.com"
 
 [logging_config]
 log_file = "./.runtime/tierkreis.log"

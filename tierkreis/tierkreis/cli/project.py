@@ -2,7 +2,6 @@
 
 import argparse
 import logging
-import os
 import shutil
 import subprocess
 import sys
@@ -48,14 +47,6 @@ def parse_args(
         help="Initializes a new Tierkreis project and manages project wide options.",
     )
 
-    project.add_argument(
-        "--default-checkpoint-directory",
-        help="""Overwrites the default checkpoint directory and sets the environment
-        variable TKR_DIR for the current shell. If you want to persist this behavior
-        add it to your systems environment. e.g. export TKR_DIR=... """,
-        type=Path,
-        default=Path.home() / ".tierkreis/checkpoints",
-    )
     project.add_argument(
         "--project-directory",
         help="Sets the default project directory. ",
@@ -250,7 +241,6 @@ def run_args(args: argparse.Namespace) -> None:
             project_dir / "workflow_inputs.json", "w+", encoding="utf-8"
         ) as fh:
             fh.write(inputs_json())
-        os.environ["TKR_DIR"] = str(args.default_checkpoint_directory)
         print(f"""Successfully generated project in '{project_dir / "tkr"}'.
               
 To run the sample graph use "uv run tkr/graphs/main.py".

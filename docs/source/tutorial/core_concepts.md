@@ -5,6 +5,21 @@ edges carry their inputs and outputs. Data dependencies determine when a task
 is ready, so independent tasks can run concurrently on CPUs, GPUs, QPUs, or
 remote services.
 
+## Terminology Overview
+
+There multiple terms referring to workflow execution
+
+| Term | Description | Identifiers | References |
+| --- | --- | --- | --- |
+| Graph | An abstract computation composed of nodes (operations) and edges (values). | — | |
+| Workflow | A runnable graph with specified inputs and outputs. | `workflow_id` (UUID) | |
+| Workflow run | A workflow with associated input values. Changing the inputs creates a new run. | `workflow_id`, `workflow_run_id` (UUIDs) | | 
+| Workflow run attempt | A single execution of a workflow run. Restarting or rerunning with the same inputs creates a new attempt. | `workflow_id`, `workflow_run_id` (UUIDs), `attempt` (unsigned integer) | |
+| Runtime | The central process managing workflows | `tierkreis.toml` |  | 
+| Worker | Independent libraries of shared functionalities (tasks). | `name` (str) | [Docs](../worker/index.md)|
+| Executor | A specified execution environment for a task.  | `name` (str) | [Docs](../executors/index.md#executors) |
+| Assets | The binary representation of a value. | `asset_key` (UUID) |  |
+
 ## Workflows and values
 
 The Python graph builder catches incompatible edges before execution. Values
@@ -26,17 +41,23 @@ attempt number.
 ```python
 from tierkreis.runtime import new_default
 
-runtime = await new_default()
+runtime = await new_default()  # create the runtime
 with runtime:
-    workflow_id = await runtime.save_workflow("example", workflow)
-    run_id = await runtime.start_new_run(workflow_id, inputs)
-    await runtime.wait_for(run_id)
-    outputs = await runtime.get_outputs(run_id)
+    workflow_id = await runtime.save_workflow(
+        "example", workflow
+    )  # register a workflow
+    run_id = await runtime.start_new_run(
+        workflow_id, inputs
+    )  # create a new run, by default on attempt 0
+    await runtime.wait_for(run_id)  # wait for the run to complete
+    outputs = await runtime.get_outputs(run_id)  # read its outputs
 ```
 
-`new_default()` loads the discovered `tierkreis.toml`, or creates the default
-configuration. `new_in_memory()` is useful for builtin-only tests, while
-`new_sqlite_memory()` keeps SQL state without writing a database file.
+`new_default()` uses the built-in runtime configuration;
+Use `load_runtime_config()` and `new_from_config()` to
+load the discovered configuration or an explicitly selected file.
+`new_in_memory()` is useful for builtin-only tests, while `new_sqlite_memory()`
+keeps SQL state without writing a database file.
 
 `get_outputs()` decodes JSON-compatible results into Python values. For binary
 formats, `get_raw_outputs()` returns a dictionary mapping output names to their
@@ -44,11 +65,13 @@ serialized bytes so that the owning library can deserialize them.
 
 ## State and assets
 
-Runtime state records workflows, runs, attempts, nodes, and asset keys. Asset
-storage holds the serialized graph inputs and task outputs. The default
-configuration uses in-memory state and file-backed assets; SQLite state and
-memory assets are also available. Keeping both behind interfaces allows the
-runtime to use other databases and object stores without changing workflows.
+Tierkreis has two types of storage: runtime state and assets.
+The runtime state records workflows, runs, attempts, nodes, and asset keys. 
+The asset storage holds the actual data referenced by asset keys
+Data includes the serialized graph, its inputs and task outputs. 
+
+The default configuration uses in-memory state and file-backed assets; 
+SQLite state and memory assets are also available.
 
 Persistent runtimes recover active work after the process is restarted. A user
 can also create a new attempt with `restart_task`; completed data outside the

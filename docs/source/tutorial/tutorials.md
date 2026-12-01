@@ -38,15 +38,18 @@ cd tierkreis && uv sync --all-extras
 Note that some third-party packages e.g. qulacs, automatically included via `uv sync --all-extras`, have other dependencies that you'll need to have installed on your system first: CMake and Boost (>=1.71).
 When running the notebooks select the kernel corresponding to the uv environment.
 
-## Runtime compatibility
+## Choose an example
 
-The examples use the Rust runtime. `parallelism` relies on lazy loading of the
-selected conditional branch, `restart` demonstrates attempt-based task
-restarts, and `scipy` uses raw output retrieval for binary NumPy serializers.
-`errors_and_debugging` demonstrates pausing, inspection, and resuming at
-breakpoints. Simulator-heavy parallelism, credentialed Nexus, and HPC examples
-require deployment-specific resources and are not executed by the documentation
-build.
+The table gives a quick overview of each example and any additional requirements:
 
-The `types_and_defaults` example demonstrates that omitted graph inputs use the
-defaults captured by the typed graph builder.
+| Example | What it demonstrates | Additional requirements |
+| --- | --- | --- |
+| [Types and defaults](../examples/types_and_defaults.ipynb) | Build typed graphs with multiple inputs and outputs, optional values, and default inputs. | Valid IBM Quantum credentials and an IBM simulator for the circuit run. |
+| [Parallelism](../examples/parallelism.ipynb) | Run independent circuit-simulation jobs in parallel with `map` and select a simulator with `ifelse`. | Aer and Qulacs simulator workers. |
+| [Nexus submission and polling](../examples/polling_and_dir.ipynb) | Run a pre-built circuit graph on Nexus and poll for its result, with configurable checkpoint storage. | Nexus access, authentication, and a suitable backend configuration. |
+| [Errors and debugging](../examples/errors_and_debugging.ipynb) | Inspect worker failures, pause execution at breakpoints, and resume or restart failed work. |  |
+| [Restarting nodes](../examples/restart.ipynb) | Restart selected failed nodes and their dependants in a new workflow attempt. |  |
+| [Non-Python workers](../examples/signing_graph.ipynb) | Adapt a shell script to the worker protocol and run it with the subprocess executor. | The repository's example workers. |
+| [HPC](../examples/hpc.ipynb) | Configure Tierkreis to run graph tasks on an HPC scheduler with shared storage. | Access to a configured HPC scheduler and shared storage; see the [HPC guide](../executors/hpc.md). |
+| [SciPy serializers](../examples/scipy.ipynb) | Compare custom binary and JSON serializers for NumPy arrays. |  |
+| [QSCI](../examples/qsci.ipynb) | Express a quantum-selected configuration interaction workflow as parallelizable graph tasks. | The repository's QSCI example worker and its scientific dependencies, including PySCF. |

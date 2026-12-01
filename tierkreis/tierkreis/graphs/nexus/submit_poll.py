@@ -1,112 +1,32 @@
-"""Sample graphs to interact with nexus using the Nexus Worker."""
+"""Prebuilt graph for submitting a Hugr package through the Nexus executor."""
 
-# ruff: noqa: F821
 from typing import NamedTuple
 
-from nexus_worker import (
-    get_results,
-    is_running,
-    start_execute_job,
-    upload_circuit,
-)
-
 from tierkreis.builder import Graph
-from tierkreis.builtins import sleep
-from tierkreis.models import TKR, OpaqueType, Workflow
-
-type Circuit = OpaqueType["pytket._tket.circuit.Circuit"]
-type BackendResult = OpaqueType["pytket.backends.backendresult.BackendResult"]
-type ExecuteJobRef = OpaqueType["qnexus.models.references.ExecuteJobRef"]
-
-
-class UploadCircuitInputs(NamedTuple):
-    """The inputs to upload a circuit.
-
-    :fields:
-        project_name (str): The name of the project to upload to.
-        circuit (Circuit): The tket circuit to upload.
-    """
-
-    project_name: TKR[str]
-    circuit: TKR[Circuit]
+from tierkreis.data.models import TKR
+from tierkreis.data.types import Workflow
+from tierkreis.nexus import NexusResults, submit_and_run
 
 
 class JobInputs(NamedTuple):
-    """The inputs to a nexus job.
-
-    :fields:
-        project_name (str): The name of the project to upload to.
-        job_name (str): The name of the job.
-        circuit (list[Circuit]): The list of circuits part of the job.
-        n_shots (int): The number of shots (repetitions) of each circuit.
-        backend_config (BackendConfig): The qnexus configuration of the backend.
-    """
+    """Inputs for one Hugr job submitted to Nexus."""
 
     project_name: TKR[str]
     job_name: TKR[str]
-    circuits: TKR[list[Circuit]]
-    n_shots: TKR[list[int]]
-    backend_config: TKR[OpaqueType["qnexus.BackendConfig"]]
+    hugr_package: TKR[bytes]
+    n_shots: TKR[int]
 
 
-class _LoopOutputs(NamedTuple):
-    results: TKR[list[BackendResult]]
-    should_continue: TKR[bool]
-
-
-def upload_circuit_graph() -> Workflow[UploadCircuitInputs, TKR[ExecuteJobRef]]:
-    """Construct a graph to upload a circuit to nexus.
-
-    :return: A uploading graph.
-    :rtype: Graph[UploadCircuitInputs, TKR[ExecuteJobRef]]
-    """
-    g = Graph(UploadCircuitInputs, TKR[ExecuteJobRef])
-    programme = g.task(upload_circuit(g.inputs.project_name, g.inputs.circuit))
-    return g.finish_with_outputs(programme)  # type: ignore[arg-type]
-
-
-def _polling_loop_body(
-    polling_interval: float,
-) -> Workflow[TKR[ExecuteJobRef], _LoopOutputs]:
-    g = Graph(TKR[ExecuteJobRef], _LoopOutputs)
-    pred = g.task(is_running(g.inputs))
-
-    wait = g.ifelse(
-        pred,
-        g.task(sleep(g.const(polling_interval))),
-        g.const(value=False),
-    )
-    results = g.ifelse(pred, g.const([]), g.task(get_results(g.inputs)))
-
-    return g.finish_with_outputs(_LoopOutputs(results=results, should_continue=wait))
-
-
-def nexus_submit_and_poll(
-    polling_interval: float = 30.0,
-) -> Workflow[JobInputs, TKR[list[BackendResult]]]:
-    """Construct a graph submitting and polling a nexus job.
-
-    :param polling_interval: The polling interval in seconds, defaults to 30.0
-    :type polling_interval: float, optional
-    :return: A graph performing submission and polling.
-    :rtype: Graph[JobInputs, TKR[list[BackendResult]]]
-    """
-    g = Graph(JobInputs, TKR[list[BackendResult]])
-    upload_inputs = g.map(
-        lambda x: UploadCircuitInputs(g.inputs.project_name, x),
-        g.inputs.circuits,
-    )
-    programmes = g.map(upload_circuit_graph(), upload_inputs)
-
-    ref = g.task(
-        start_execute_job(
-            g.inputs.project_name,
-            g.inputs.job_name,
-            programmes,  # type: ignore[arg-type]
-            g.inputs.n_shots,
-            g.inputs.backend_config,  # type: ignore[arg-type]
+def nexus_submit_and_run() -> Workflow[JobInputs, TKR[NexusResults]]:
+    """Build a graph that submits one Hugr package and returns its QSys results."""
+    graph = Graph(JobInputs, TKR[NexusResults])
+    outputs = graph.task(
+        submit_and_run(
+            project_name=graph.inputs.project_name,
+            job_name=graph.inputs.job_name,
+            hugr_package=graph.inputs.hugr_package,
+            n_shots=graph.inputs.n_shots,
         ),
+        executor="nexus",
     )
-
-    res = g.loop(_polling_loop_body(polling_interval), ref)
-    return g.finish_with_outputs(res.results)
+    return graph.finish_with_outputs(outputs.results)
