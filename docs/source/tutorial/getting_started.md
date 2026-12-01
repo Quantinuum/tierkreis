@@ -73,7 +73,7 @@ Examples include QSCI[^1], QM/MM[^2] methods, QMCMC[^3], and other algorithms.
 Therefore, they operate in a __hybrid__ paradigm which connect classical and quantum resources.
 Implementing hybrid algorithms proposes multiple challenges.
 1. Heterogeneous Hardware: A multitude of hardware has to be supported. 
-This includes HPC hardware with unique architectures, GPU-acellerated systems, and quantum computers.
+This includes HPC hardware with unique architectures, GPU-accelerated systems, and quantum computers.
 2. Proprietary and existing software: Many algorithms use highly optimized preexisting frameworks or custom software. 
 They can be written in any language and bring their own dependencies.
 3. Supportive functions: Repeadability, monitoring and debugging become increasingly complex with an increased number of systems.
