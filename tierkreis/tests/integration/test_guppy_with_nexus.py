@@ -19,10 +19,7 @@ def build_ghz_state() -> None:
 
 
 @pytest.mark.asyncio
-# @pytest.mark.skipif(
-#     os.getenv("TKR_RUN_NEXUS_INTEGRATION") != "1",
-#     reason="Set TKR_RUN_NEXUS_INTEGRATION=1 to run against Nexus",
-# )
+@pytest.mark.skip("Needs nexus credentials")
 async def test_guppy_nexus_integration() -> None:
     hugr_package = build_ghz_state.compile().to_bytes()
     graph = nexus_submit_and_run()
