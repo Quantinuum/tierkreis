@@ -11,6 +11,7 @@ from tierkreis.cli.tkr import main
 from tierkreis.data.graph import GraphData
 from tierkreis.data.types import PType
 from tierkreis.exceptions import TierkreisError
+from tierkreis.runtime import create_default_config
 
 simple_eval_graph = simple_eval()
 
@@ -114,10 +115,12 @@ def test_end_to_end(
     result: dict[str, int],
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     profile_root = Path(__file__).parent.parent / "fixtures" / "resource_profiles"
     monkeypatch.setenv("TKR_ENV", "runtime_e2e")
     monkeypatch.setenv("TKR_RESOURCE_PATH", str(profile_root))
-    with mock.patch.object(sys, "argv", args):
+    config_path = create_default_config(tmp_path / "tierkreis.toml")
+    with mock.patch.object(sys, "argv", [*args, "--config", str(config_path)]):
         main()
     assert ast.literal_eval(capsys.readouterr().out) == result
