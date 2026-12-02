@@ -29,7 +29,7 @@ visualize_graph(graph)
 which will block the execution.
 Reloading is not available through the programming interface.
 
-Visualizing workflows and their runs through the cli
+Visualizing workflows and their runs through the CLI:
 ```sh
 uv run tkr serve
 ```
@@ -37,18 +37,18 @@ This requires a configured permanent runtime storage which can be set with `--pr
 
 ## Usage
 
-The visualizer provides plenty information about the graphs in the system.
+The visualizer provides plenty of information about the graphs in the system.
 ![visualizer overview](../_static/visualization/overview.png)
 
 ### General Functionality
 
-The nodes in the graph can be freely move by dragging them around the plane.
+The nodes in the graph can be freely moved by dragging them around the plane.
 At the bottom left of the main view there are three control buttons from top to bottom:
 
 - Centering the view
 - Hiding the navigation bar
-- Recalculation the graph layout
-- Reset Local storage, sometimes graph changes are not update correctly, clearing the storage and reloading resets the view
+- Recalculating the graph layout
+- Reset Local storage, sometimes graph changes are not updated correctly, clearing the storage and reloading resets the view
 - Showing/Hiding all node ports
 
 ### Available Graphs
@@ -85,7 +85,7 @@ From left to right
 
 ### Ports & Values
 
-Inputs and outputs of nodes are indicated by black circles (handles) on the nodes border.
+Inputs and outputs of nodes are indicated by black circles (handles) on the node's border.
 Inputs are at the top, outputs at the bottom.
 Hovering a port will show the port name.
 By using the control button, all ports can be shown simultaneously.
@@ -101,7 +101,7 @@ Values can be downloaded as outputs from the [detail view](#detail-view).
 The higher order nodes `eval`, `map`, and `loop` can be expanded by pressing the `+` button.
 This will show their nested structure.
 
-![node state example](../_static/visualization/Expanded.png)
+![expanded nested graph](../_static/visualization/Expanded.png)
 For `eval` nodes this will immediately be the nested graph;
 For `map`/`loop` nodes this will show the individual elements/iterations which each contain their own subgraph.
 For unrun graphs, this shows the statically available subgraph directly. A
@@ -111,7 +111,7 @@ The other two buttons allow for resizing the bounding box and moving the node _w
 
 ### Detail View
 
-Detailed node information can be accessed by by double-clicking a node.
+Detailed node information can be accessed by double-clicking a node.
 By default this will show:
 - Node Type
 - Execution information: Start, End, Duration
@@ -120,6 +120,6 @@ By default this will show:
 - Logs (for task nodes) or data entries
 - A restart button for the node and its dependents
 
-If an error has occurred on a node, errors logs will be shown instead of node logs. 
+If an error has occurred on a node, error logs will be shown instead of node logs. 
 
 ![error logs](../_static/visualization/Debugging.png)

@@ -5,7 +5,7 @@ define a graph, fill it with tasks, and run the workflow.  We only
 scratched the surface of what you can do with Tierkreis, but you know
 enough to begin using it for your own work.
 
-You might find the follow topics useful next:
+You might find the following topics useful next:
 
 * [Defining a worker from a shell command](../worker/index.md#generating-workers-from-the-cli)
 * [Using HPC executors](../executors/hpc.md)
@@ -37,7 +37,7 @@ Documents on writing workers that provide additional tasks. For a general overvi
 
 ## Executors
 
-Finally documentation on executors
+Finally, documentation on executors
 
 [A general overview](../executors/index.md)
 

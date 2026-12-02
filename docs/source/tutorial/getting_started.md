@@ -1,6 +1,6 @@
 # Getting Started
 
-Tierkreis `[ˈtiːɐ̯ˌkʁaɪ̯s]` is an HPC native workflow management system (WMS) for asynchronous hybrid jobs.
+Tierkreis `[ˈtiːɐ̯ˌkʁaɪ̯s]` is an HPC-native workflow management system (WMS) for asynchronous hybrid jobs.
 Tierkreis combines task-based workers with context dependent execution on various storage implementations.
 
 See Tierkreis in action:
@@ -11,14 +11,14 @@ See Tierkreis in action:
 
 ## Installation
 
-Tierkreis consist of multiple packages:
+Tierkreis consists of multiple packages:
 
 - `tierkreis`: the core functionality including the
 - independent [workers](./core_concepts) consisting of API and implementation packages
     - `tkr-*-worker`: **only the API**
     - `tkr-*-worker-impl`: API + Implementation 
 
-The libraries can be installed with `pip` but we recommend using [uv](https://docs.astral.sh/uv/) read more in the [Beginners' tutorial](./index.md) docs.
+The libraries can be installed with `pip`, but we recommend using [uv](https://docs.astral.sh/uv/); read more in the [Beginners' tutorial](./index.md) docs.
 
 ```
 uv add tierkreis
@@ -70,13 +70,13 @@ with runtime:
 
 Most useful quantum computing algorithms combine classical and quantum tasks.
 Examples include QSCI[^1], QM/MM[^2] methods, QMCMC[^3], and other algorithms.
-Therefore, they operate in a __hybrid__ paradigm which connect classical and quantum resources.
-Implementing hybrid algorithms proposes multiple challenges.
+Therefore, they operate in a __hybrid__ paradigm which connects classical and quantum resources.
+Implementing hybrid algorithms poses multiple challenges.
 1. Heterogeneous Hardware: A multitude of hardware has to be supported. 
 This includes HPC hardware with unique architectures, GPU-accelerated systems, and quantum computers.
 2. Proprietary and existing software: Many algorithms use highly optimized preexisting frameworks or custom software. 
 They can be written in any language and bring their own dependencies.
-3. Supportive functions: Repeadability, monitoring and debugging become increasingly complex with an increased number of systems.
+3. Supportive functions: Repeatability, monitoring and debugging become increasingly complex with an increased number of systems.
 
 **Tierkreis** aims to simplify the development, deployment and scaling of hybrid workflows.
 Some of its core features are listed below:
@@ -86,7 +86,7 @@ Some of its core features are listed below:
 | tierkreis |       [✔](../worker/external_workers.md)       |       [✔](../executors/contexts.md)           |      [✔](../executors/hpc.md)      |       [✔](../tutorial/visualization.md)       |            [✔](../tutorial/logging_and_errors.md)             |          ✔          |
 
 1. Multi-Language: Workers in any programming language are supported with a lightweight wrapper.
-2. Hardware Profiles: Run the same workflow locally, in HPC centers or in the cloud, by simply switching the harwdware profiles.
+2. Hardware Profiles: Run the same workflow locally, in HPC centers or in the cloud, by simply switching the hardware profiles.
 3. HPC-Support: Built-in support for HPC workload managers like SLURM, PBS and PJSub.
 4. Visualization: See the graph you're building and how it executes in real time.
 5. Errors and Reporting: Localized errors and debugging tools help narrow down issues. Detailed logging and OTEL provide system information.
@@ -95,13 +95,13 @@ Automatic checkpoints help recover after errors without recomputing previous tas
 
 ## Quick Start & Additional Material
 
-To get up to speed with tierkreis we recommend the [Beginners' Tutorial](./index.md).
+To get up to speed with Tierkreis we recommend the [Beginners' Tutorial](./index.md).
 It will guide you through the core concepts of Tierkreis, how to construct graphs, define workers, and execute them.
 For more advanced topics see the specific contents below.
 
 
 - A small demo tutorial presented at QCUF 2026 can be found in [this](https://github.com/Quantinuum/tierkreis-tutorial) repository.
-- An implementation of multiple workflows in the contoext of the openQSE SC 26 Demo can be found [here](https://github.com/Quantinuum/tierkreis-sc-demo)
+- An implementation of multiple workflows in the context of the openQSE SC 26 Demo can be found [here](https://github.com/Quantinuum/tierkreis-sc-demo)
 
 
 [^1]: [Quantum-selected Configuration Interaction](https://arxiv.org/abs/2302.11320)

@@ -1,6 +1,6 @@
 # Pytket worker
 
-A Tierkreis worker that interacts with the Quantinuums `pytket` toolkit.
+A Tierkreis worker that interacts with Quantinuum's `pytket` toolkit.
 
 The pytket worker largely wraps the functionality from [tket](https://github.com/Quantinuum/tket).
 
@@ -47,7 +47,7 @@ The pytket worker exposes the following elementary tasks to the user:
 
 The full api is available in the {py:mod}`API Docs <pytket_worker>`.
 
-The straight forward approach to compiling a circuit with the default pass for a backend is:
+The straightforward approach to compiling a circuit with the default pass for a backend is:
 
 1. Construct a `qnx.BackendConfig` object defining the desired backend
 2. Get the according `pytket.BackendInfo` object
@@ -61,7 +61,7 @@ Trying to use a non-serializable pass will result in an error.
 ## Example
 
 An example use is in `docs/source/examples/hamiltonian.ipynb` in the [Tierkreis repo](https://github.com/Quantinuum/tierkreis).
-A shorter example which runs on a named IBM backend, e.g. `"ibm_torino"` is given here
+A shorter example which runs on a named IBM backend, e.g. `"ibm_torino"` is given here.
 The installed worker is run by the default subprocess executor.
 
 ```python

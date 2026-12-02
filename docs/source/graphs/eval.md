@@ -45,7 +45,7 @@ fib4 = Graph(EmptyModel, TKR[int])
 ```
 
 The `Graph.eval` method takes a `Workflow` object as its first argument
-and the appropriately typed input data as the second object.
+and the appropriately typed input data as the second argument.
 
 ```{code-cell} ipython3
 second = fib4.eval(fib_step, FibData(a=fib4.const(0), b=fib4.const(1)))

@@ -4,7 +4,7 @@ kernelspec:
   name: python3
 ---
 
-# Inputs and Output
+# Inputs and Outputs
 
 ## Single input and single output
 

@@ -20,7 +20,7 @@ will install the `tkr-ibmq-worker` script into your virtual environment.
 
 ```{important}
 Accessing backends requires authentication.
-To use IBMQ services, the credentials are expected to be stored in a file ` $HOME/.qiskit/qiskit-ibm.json` for more see the [Qiskit Documentation](https://quantum.cloud.ibm.com/docs/en/guides/cloud-setup)
+To use IBMQ services, the credentials are expected to be stored in a file `$HOME/.qiskit/qiskit-ibm.json`. For more, see the [Qiskit Documentation](https://quantum.cloud.ibm.com/docs/en/guides/cloud-setup)
 
 ```
 

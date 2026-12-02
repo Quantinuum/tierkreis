@@ -1,9 +1,9 @@
 # External Workers
 
 Tierkreis does not put any restrictions on workers except the general [protocol](../worker/index.md).
-This means that you can also write workers in your preferred language and interface it with Tierkreis.
+This means that you can also write workers in your preferred language and interface them with Tierkreis.
 To incorporate the worker into a Tierkreis graph, you can describe the interface using a subset of [TypeSpec](https://typespec.io) to generate stubs for your worker.
-External workers typically run on the Subprocess or HPC Executors
+External workers typically run on the Subprocess or HPC executors.
 There the conventional command name is discovered automatically (for HPC they need a common installation path for compute nodes), or `worker_commands` can select an arbitrary binary or script.
 
 For a working example, see the [`signing_graph`](../examples/signing_graph.ipynb) tutorial.
@@ -26,7 +26,7 @@ model Person {
   age: uint8;
 }
 
-model Dog{
+model Dog {
   name: string;
   color: string;
 }
