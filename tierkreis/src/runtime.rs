@@ -185,16 +185,17 @@ impl Runtime {
         Ok(())
     }
 
-    /// Save a workflow to the runtime state with an option name.
+    /// Save a workflow to the runtime state with an optional name.
     ///
     /// # Errors
     ///
-    /// Will return Err if the runtime state cannot be written to.
+    /// Returns an error if the workflow is invalid or the runtime state cannot be written to.
     pub async fn save_workflow(
         &self,
         name: Option<String>,
         workflow_graph: WorkflowGraph,
     ) -> miette::Result<Uuid> {
+        workflow_graph.validate()?;
         self.state.save_workflow(name, workflow_graph).await
     }
 
@@ -908,6 +909,20 @@ mod tests {
         link(&mut workflow_graph, (task, "value"), out)?;
 
         Ok((workflow_graph, Location::root().with_node(task)))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn save_workflow_rejects_invalid_graph_before_persisting() -> miette::Result<()> {
+        let runtime = Runtime::from_config(&RuntimeConfig::memory()).await?;
+        let error = runtime
+            .save_workflow(None, workflow(["result"]))
+            .await
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains(":result has no source"), "{error}");
+        assert_eq!(runtime.state.list_workflows().await?, []);
+        Ok(())
     }
 
     #[rstest::rstest]
