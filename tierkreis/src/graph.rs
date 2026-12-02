@@ -8,7 +8,7 @@ use bitvec::vec::BitVec;
 use miette::{Context, IntoDiagnostic, miette};
 use portgraph::{
     Direction, LinkMut, LinkView, MultiPortGraph, NodeIndex, PortIndex, PortMut, PortView,
-    algorithms::{PostOrder, postorder, postorder_filtered},
+    algorithms::{PostOrder, postorder, postorder_filtered, toposort},
     multiportgraph::SubportIndex,
 };
 use serde::{Deserialize, Serialize};
@@ -161,6 +161,53 @@ impl WorkflowGraph {
             node_names: BTreeMap::new(),
             output_node: idx,
         }
+    }
+
+    /// Check that the workflow's input ports are wired and its graph is acyclic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if an input has invalid wiring or the graph contains a cycle.
+    pub fn validate(&self) -> miette::Result<()> {
+        for node in self.node_ids() {
+            for port in self.graph.inputs(node) {
+                let name = self.get_port_name(port)?;
+                let mut links = self.graph.port_links(port);
+                let Some((_, source)) = links.next() else {
+                    // An unlinked graph input is how Eval refers to its own workflow.
+                    if name == "graph"
+                        && matches!(
+                            self.node_definition(node),
+                            Some(NodeDefinition::Eval { .. })
+                        )
+                    {
+                        continue;
+                    }
+                    return Err(miette!("Input {node:?}:{name} has no source"));
+                };
+                if links.next().is_some() {
+                    return Err(miette!("Input {node:?}:{name} has multiple sources"));
+                }
+                let source_port = source.port();
+                if self.graph.port_direction(source_port) != Some(Direction::Outgoing)
+                    || self.graph.port_node(source).is_none()
+                    || !self.port_names.contains_key(&source_port)
+                {
+                    return Err(miette!("Input {node:?}:{name} has an invalid source port"));
+                }
+            }
+        }
+
+        let sources = self
+            .node_ids()
+            .filter(|&node| self.input_links(node).next().is_none());
+        if toposort::<_, BitVec>(&self.graph, sources, Direction::Outgoing).count()
+            != self.graph.node_count()
+        {
+            return Err(miette!("Workflow graph contains a cycle"));
+        }
+
+        Ok(())
     }
 
     /// Query which inputs must be provided for the Workflow.
@@ -1159,6 +1206,63 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+    use crate::builder::{constant, eval, link, output, task, workflow};
+
+    #[test]
+    fn validates_fan_out_and_recursive_eval() -> miette::Result<()> {
+        let mut graph = workflow(["result", "original"]);
+        let value = constant(&mut graph, 42)?;
+        let recursive_eval = eval(&mut graph, ["value"], ["result", "unused"]);
+        let result = output(&graph, "result");
+        let original = output(&graph, "original");
+        link(&mut graph, value, (recursive_eval, "value"))?;
+        link(&mut graph, value, original)?;
+        link(&mut graph, (recursive_eval, "result"), result)?;
+
+        graph.validate()
+    }
+
+    #[rstest]
+    #[case(0, "has no source")]
+    #[case(2, "has multiple sources")]
+    fn rejects_invalid_input_links(
+        #[case] source_count: usize,
+        #[case] expected_error: &str,
+    ) -> miette::Result<()> {
+        let mut graph = workflow(["result"]);
+        let result = output(&graph, "result");
+        for value in 0..source_count {
+            let source = constant(&mut graph, value)?;
+            link(&mut graph, source, result)?;
+        }
+
+        let error = graph.validate().unwrap_err().to_string();
+        assert!(
+            error.contains(&format!(":result {expected_error}")),
+            "{error}"
+        );
+        Ok(())
+    }
+
+    #[rstest]
+    #[case(true)]
+    #[case(false)]
+    fn rejects_disconnected_cycles(#[case] self_loop: bool) -> miette::Result<()> {
+        let mut graph = workflow([]);
+        let first = task(&mut graph, "worker", "first", ["in"], ["out"]);
+        let last = if self_loop {
+            first
+        } else {
+            let second = task(&mut graph, "worker", "second", ["in"], ["out"]);
+            link(&mut graph, (first, "out"), (second, "in"))?;
+            second
+        };
+        link(&mut graph, (last, "out"), (first, "in"))?;
+
+        let error = graph.validate().unwrap_err().to_string();
+        assert!(error.contains("contains a cycle"), "{error}");
+        Ok(())
+    }
 
     #[test]
     fn empty_workflow_graph_roundtrip() -> miette::Result<()> {
