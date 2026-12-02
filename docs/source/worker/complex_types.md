@@ -39,7 +39,7 @@ type Jsonable = (
 )
 ```
 
-After the stub generation process is run these type appear in graph builder code wrapped in `TKR`.
+After the stub generation process is run these types appear in graph builder code wrapped in `TKR`.
 E.g. `TKR[int]`, `TKR[str]`, `TKR[tuple[dict[str, list[int]], int]]`.
 
 ## Struct using NamedTuple
@@ -86,7 +86,7 @@ The bytes type is indicated by `TKR[bytes]` in graph builder code.
 
 In some cases we want to use complex classes that we nevertheless know how to serialize and deserialize.
 In this case we can use the `DictConvertible` and `ListConvertible` protocols.
-Specifically, any Python class that implements `to_dict` and `from_dict` methods are allowed.
+Specifically, any Python class that implements `to_dict` and `from_dict` methods is allowed.
 
 ```{code-cell}
 from typing import Protocol, runtime_checkable
@@ -159,7 +159,7 @@ The Tierkreis Python library will look for subclasses of `tierkreis.data.core.Se
 The `serialization_format` of `Serializer` and `Deserializer` defaults to `"bytes"`, which means that the (de)serialization method will be applied before JSON parsing.
 If we set the `serialization_format` to `"json"` then Tierkreis will insert JSON loading/dumping before/after the custom method is called.
 It is up to the user to ensure that these functions invert each other appropriately for the user's needs.
-The following example shows how to change the serialization of NumPy `ndarray`s based on the value of an env var `SER_METHOD`.
+The following example shows how to change the serialization of NumPy `ndarray`s based on the value of an environment variable `SER_METHOD`.
 (Note that the default serialization is with `dumps` and `pickle.loads` so the first and last cases perform the same serializations.)
 
 ```python

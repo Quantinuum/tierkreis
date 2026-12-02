@@ -102,7 +102,7 @@ gpus_per_node = 0
 
 ```
 
-Account,queue, and other Fugaku-specific PJSUB options belong in the profile's
+Account, queue, and other Fugaku-specific PJSUB options belong in the profile's
 `extra_scheduler_args` or `extras.flags`.
 
 For example, use the following resource profile alongside the executor

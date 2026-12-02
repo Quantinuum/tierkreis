@@ -1,8 +1,8 @@
 # Guppy worker
 
-A Tierkreis worker that interacts with the Quantinuums `guppylang` language infrastructure.
+A Tierkreis worker that interacts with Quantinuum's `guppylang` language infrastructure.
 
-The GUPPY worker wraps some functionality from [Guppy](https://guppylang.org).
+The Guppy worker wraps some functionality from [Guppy](https://guppylang.org).
 
 ## Installation
 
@@ -26,7 +26,7 @@ The Guppy worker exposes the following elementary tasks to the user:
 
 ### Quantum Operations
 - `emulate`. Emulate a Hugr locally.
-- `ghz`. Construct an size n GHZ state.
+- `ghz`. Construct a size-n GHZ state.
 
 ### Circuit Conversion
 - `from_circuit`. Build a Hugr from a `pytket.Circuit`

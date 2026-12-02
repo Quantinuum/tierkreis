@@ -74,7 +74,7 @@ tkr init worker --worker-name <worker-name>
 ```
 
 This will generate a new worker directory and the associated files.
-In the worker directory this will be (auxiallary files omitted):
+In the worker directory this will be (auxiliary files omitted):
 
 ```
 <worker_name>/
@@ -89,18 +89,18 @@ In the worker directory this will be (auxiallary files omitted):
 └── pyproject.toml
 ```
 
-Each worker is an independent project, with it's own dependencies consisting of **two** packages.
+Each worker is an independent project, with its own dependencies consisting of **two** packages.
 
-- `tkr-worker-name` contains the api definitions which you can as tasks in graph.
+- `tkr-worker-name` contains the api definitions which you can use as tasks in a graph.
 - `tkr-worker-name-impl` the implementation which is invoked at runtime.
 
-The `impl.py` file is the location where you defined your worker task.
+The `impl.py` file is the location where you define your worker task.
 Here you can decorate a python function with `@worker.task()` to declare a worker task.
 At runtime, `main.py` will be called by an executor (more on [executors](../executors/index.md)) and search for the correct task in it.
 See [Running Prepackaged Workers](#running-workers) for details on executing workers.
 
 When writing a workflow you don't need to call this function directly.
-Instead you need to provide the so-called function **stubs** to the task definition, which are available in `api.py`
+Instead you need to provide the so-called function **stubs** to the task definition, which are available in `api.py`.
 You can generate the stubs from the cli:
 
 ```bash
@@ -113,7 +113,7 @@ or running
 uv run <worker_dir>/tkr_<worker_name>_impl/main.py --stubs-path <path to stubs>.py
 ```
 
-This allows you to include a workers api for typechecking purposes without the need to building them and therefore making your development environment less polluted.
+This allows you to include a workers api for typechecking purposes without the need to build them and therefore making your development environment less polluted.
 You can then import them using python:
 
 ```python
@@ -135,7 +135,7 @@ In this case you would add `uv add <path>/<to>/workers/worker_name/api` which al
 When running you need to specify the correct registry for the executor or add the implementation as dependency
 `uv add <path>/<to>/workers/worker_name`
 
-As alternative, you are free to publish the worker packages on pypi and add them as a prepackaged worker.
+Alternatively, you are free to publish the worker packages on pypi and add them as a prepackaged worker.
 
 ## Worker code
 
@@ -188,7 +188,7 @@ available to the worker as well, including on HPC compute nodes.
 
 ## Using worker tasks
 
-We can import tasks (here the `greet`) function from the api file and use it in `Graph.task`.
+We can import tasks (here the `greet` function) from the api file and use it in `Graph.task`.
 
 ```{code-cell} ipython3
 from tierkreis.builder import Graph

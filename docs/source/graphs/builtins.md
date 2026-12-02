@@ -25,7 +25,7 @@ from tierkreis.models import EmptyModel, TKR
 g = Graph(EmptyModel, TKR[int])
 ```
 
-In general a graph can have a multiple inputs and multiple outputs
+In general a graph can have multiple inputs and multiple outputs
 but for now we keep things simple.
 
 ```{note}

@@ -136,5 +136,5 @@ After the tutorial you should be able to understand the structure behind this.
 ```{note}
 The default layout contains graphs and workers in the same directory structure.
 This is not a strict requirement; projects can be only graphs importing workers
-or workers distributed separatetly.
+or workers distributed separately.
 ```

@@ -6,9 +6,9 @@ paths and backends; see the [runtime configuration reference](../executors/index
 
 ## Default file layout
 
-If not defined otherwire, Tierkreis uses `~/.tierkreis` as its default home directory. 
+If not defined otherwise, Tierkreis uses `~/.tierkreis` as its default home directory. 
 If the user's home directory cannot be determined, it falls back to `/tmp/tierkreis`. 
-The following is a logical layout: entries are created when needed, 
+The following is a logical layout: entries are created when needed.
 
 ```text
 project/
@@ -51,7 +51,7 @@ search order.
 
 ## Workflow run events
 
-A saved workflow is a definition with an UUID; execution creates a run identified by a UUID
+A saved workflow is a definition with a UUID; execution creates a run identified by a UUID
 and an attempt number, initially `0`. Runtime events identify both the run and
 attempt. The runtime records state derived from these events.
 

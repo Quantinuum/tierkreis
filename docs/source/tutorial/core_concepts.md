@@ -7,7 +7,7 @@ remote services.
 
 ## Terminology Overview
 
-There multiple terms referring to workflow execution
+There are multiple terms referring to workflow execution:
 
 | Term | Description | Identifiers | References |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ with runtime:
 ```
 
 `new_default()` uses the built-in runtime configuration;
-Use `load_runtime_config()` and `new_from_config()` to
+use `load_runtime_config()` and `new_from_config()` to
 load the discovered configuration or an explicitly selected file.
 `new_in_memory()` is useful for builtin-only tests, while `new_sqlite_memory()`
 keeps SQL state without writing a database file.
@@ -67,7 +67,7 @@ serialized bytes so that the owning library can deserialize them.
 
 Tierkreis has two types of storage: runtime state and assets.
 The runtime state records workflows, runs, attempts, nodes, and asset keys. 
-The asset storage holds the actual data referenced by asset keys
+The asset storage holds the actual data referenced by asset keys.
 Data includes the serialized graph, its inputs and task outputs. 
 
 The default configuration uses in-memory state and file-backed assets; 

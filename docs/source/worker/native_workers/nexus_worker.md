@@ -21,7 +21,7 @@ The worker uses the default mechanism provided by the `qnexus` Python package.
 uv run python -c "from qnexus.client.auth import login; login()"
 ```
 
-will put the a token in the appropriate filesystem location for subsequent operations to use.
+will put a token in the appropriate filesystem location for subsequent operations to use.
 
 ## Configuration
 
@@ -45,12 +45,12 @@ The full api is available in the {py:mod}`API Docs <nexus_worker>`.
 These run through polling based `qnexus` calls:
 
 - `upload_circuit`. A wrapper around `qnexus.upload`, which is intended to be parallelised using a Tierkreis `map`.
-- `start_execute_job`. A wrapper around `qnuexs.jobs.start_execute_job` that takes a `BackendConfig` to specify what hardware the circuits should be run on.
+- `start_execute_job`. A wrapper around `qnexus.jobs.start_execute_job` that takes a `BackendConfig` to specify what hardware the circuits should be run on.
 - `is_running`. A wrapper around `qnexus.jobs.status` that will fail if an unsuccessful terminal state is received, return `False` if the job is successfully completed and return `True` otherwise.
 - `upload_hugr`. Similar to `upload_circuit` using the Hugr representation instead.
 - `cost`. A wrapper around `qnexus.cost` estimating the cost of running a provided Hugr for number of shots.
 
-### Nexus executor.
+### Nexus executor
 - `submit_and_run`. Asynchronously waits for the job to be finished. **Requires** a configured nexus executor.
 
 
@@ -58,8 +58,8 @@ These run through polling based `qnexus` calls:
 ## Prepackaged graphs
 
 The Tierkreis Python package includes prebuilt graphs that submit one Hugr package using the Rust `NexusExecutor`. 
-The executor listens for Nexus job status updates and retrieves the QSys results;
-They accept a single `hugr_package`, `project_name`, `job_name`, and `n_shots`,
+The executor listens for Nexus job status updates and retrieves the QSys results.
+The graph accepts a single `hugr_package`, `project_name`, `job_name`, and `n_shots`,
 and return raw QSys result records rather than pytket `BackendResult` objects.
 `hugr_package` must be the serialized bytes from `Package.to_bytes()`.
 

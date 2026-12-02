@@ -95,7 +95,7 @@ uv run tkr init worker -n external-worker --external
 ### tkr init stubs
 
 Generate the API files for workers using `uv`.
-The APIs provide the task names during graph construction 
+The APIs provide the task names during graph construction.
 
 **Usage:**
 ```bash

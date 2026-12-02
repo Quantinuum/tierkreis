@@ -130,7 +130,7 @@ The runtime currently supports:
 The default configuration combines a memory executor for builtins with a
 subprocess executor for installed workers. A subprocess worker is normally
 discovered as `tkr-<namespace>-worker`.
-The subprocess executor launches installed worker commands in a isolated shell subprocess.
+The subprocess executor launches installed worker commands in an isolated shell subprocess.
 
 Use graph metadata and resource profiles to select a non-default executor.
 Profiles can also provide environment variables and resource requests, and a
@@ -189,6 +189,6 @@ openssl_worker = ["/opt/workers/openssl_worker/main.sh"]
 Worker inputs are copied from the executor's configured asset storage (`subprocess_storage_name`) before launch,
 and outputs are saved to `output_storage_name` when the worker finishes. 
 
-External workers can be supplied as an command invocation through `executors.subprocess.worker_commands`.
+External workers can be supplied as a command invocation through `executors.subprocess.worker_commands`.
 Each line is a worker name and an argument list, so wrappers can include fixed arguments,
 for example `["uv", "run", "/opt/workers/example/main.py"]`.

@@ -24,7 +24,7 @@ The worker uses the default mechanism provided by the `qnexus` Python package.
 uv run python -c "from qnexus.client.auth import login; login()"
 ```
 
-will put the a token in the appropriate filesystem location for subsequent operations to use.
+will put a token in the appropriate filesystem location for subsequent operations to use.
 
 Tasks that require authentication are marked as such in the task list below.
 
