@@ -354,7 +354,7 @@
             "description": "Log detail for the node"
           },
           "404": {
-            "description": "Workflow run attempt not found",
+            "description": "No logs found for workflow run or node.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -371,7 +371,8 @@
     },
     "/api/runs/{workflow_run_id}/nodes/{node_location_str}/metadata": {
       "get": {
-        "summary": "Get metadata for a specific node in a workflow run.\nTODO: Use for profile/executor data",
+        "summary": "Get metadata for a specific node in a workflow run.\nTODO: Use for profile/executor data\n# Errors",
+        "description": "Returns an internal server error if the workflow run or node metadata cannot be retrieved.",
         "operationId": "get_node_metadata",
         "parameters": [
           {

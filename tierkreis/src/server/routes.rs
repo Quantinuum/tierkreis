@@ -13,12 +13,15 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::extract::Query;
+use miette::IntoDiagnostic;
 use std::{
     collections::{BTreeMap, HashMap},
     sync::Arc,
     time::Duration,
 };
 use tokio::{
+    fs::File,
+    io::AsyncReadExt,
     sync::watch,
     time::{MissedTickBehavior, interval},
 };
@@ -656,7 +659,7 @@ pub async fn get_node_metadata(
     ),
     responses(
         (status = OK, description = "Log detail for the node"),
-        (status = 404, description = "Workflow run attempt not found", body = String, content_type = "text/plain"),
+        (status = 404, description = "No logs found for workflow run or node.", body = String, content_type = "text/plain"),
         (status = 500, description = "Error loading log detail"),
     )
 )]
@@ -665,8 +668,27 @@ pub async fn get_node_logs(
     Path((run_id, location_str)): Path<(Uuid, String)>,
     Query(query): Query<AttemptQuery>,
 ) -> HandlerResult<Response> {
-    selected_run(&state, run_id, query.attempt).await?;
-    Ok("Not implemented".to_string().into_response())
+    let workflow_run_state = selected_run(&state, run_id, query.attempt).await?;
+    let node_state = workflow_run_state
+        .read(&Location::new(&location_str)?)
+        .await?;
+
+    match node_state.stdout_log_path {
+        Some(stdout_log_path) => {
+            let mut log_file = File::open(&stdout_log_path).await.into_diagnostic()?;
+            // We should use a fixed size buffer here and stream/page out the logs
+            // but this is okay as a non-breaking change for now.
+            let mut log_str_buf = Vec::new();
+            log_file
+                .read_buf(&mut log_str_buf)
+                .await
+                .into_diagnostic()?;
+
+            let log_str = String::from_utf8(log_str_buf).into_diagnostic()?;
+            Ok(log_str.into_response())
+        }
+        None => Ok((StatusCode::NOT_FOUND, "No logs found for node.").into_response()),
+    }
 }
 
 /// Get the logs for a specific workflow run, returning the log detail as a string.
@@ -692,7 +714,7 @@ pub async fn get_workflow_logs(
     Path(run_id): Path<Uuid>,
     Query(query): Query<AttemptQuery>,
 ) -> HandlerResult<Response> {
-    selected_run(&state, run_id, query.attempt).await?;
+    let _workflow_run_state = selected_run(&state, run_id, query.attempt).await?;
     Ok("Not implemented".to_string().into_response())
 }
 
