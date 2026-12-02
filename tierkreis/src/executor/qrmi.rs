@@ -333,6 +333,8 @@ async fn monitor_task(
                             task.workflow_run_id,
                             task.attempt,
                             task.loc.clone(),
+                            None,
+                            None,
                         )
                         .await?;
                         sent_running = true;

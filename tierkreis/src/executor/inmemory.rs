@@ -126,7 +126,15 @@ async fn start_task(
     let output_storage_name = internal_task.output_storage_name;
     let workflow_run_id = task_plan.workflow_run_id;
     let attempt = task_plan.attempt;
-    send_running(event_sender, workflow_run_id, attempt, loc.clone()).await?;
+    send_running(
+        event_sender,
+        workflow_run_id,
+        attempt,
+        loc.clone(),
+        None,
+        None,
+    )
+    .await?;
 
     let res = load_assets(asset_storage_registry, &task_plan.inputs).await;
 
@@ -373,7 +381,7 @@ mod tests {
 
     use crate::{
         asset_storage::{assert_registry_contains_values, test_storage_registry},
-        event::{NodeEvent, NodeStatus, WorkflowRunEvent},
+        event::{NodeEvent, NodeStatus, RunningStateUpdate, WorkflowRunEvent},
         executor::interface::TaskPlan,
     };
 
@@ -545,7 +553,12 @@ mod tests {
             attempt: 0,
             event: WorkflowRunEvent::NodeEvents(vec![NodeEvent {
                 loc: loc1.clone(),
-                status: NodeStatus::Running { state_update: None },
+                status: NodeStatus::Running {
+                    state_update: Some(RunningStateUpdate::TaskStarted {
+                        stdout_log_path: None,
+                        stderr_log_path: None
+                    })
+                },
                 name: None,
             }])
         }));
@@ -554,7 +567,12 @@ mod tests {
             attempt: 0,
             event: WorkflowRunEvent::NodeEvents(vec![NodeEvent {
                 loc: loc2.clone(),
-                status: NodeStatus::Running { state_update: None },
+                status: NodeStatus::Running {
+                    state_update: Some(RunningStateUpdate::TaskStarted {
+                        stdout_log_path: None,
+                        stderr_log_path: None
+                    })
+                },
                 name: None,
             }])
         }));

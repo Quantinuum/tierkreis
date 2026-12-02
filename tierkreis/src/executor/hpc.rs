@@ -335,6 +335,8 @@ async fn check_jobs<T: SchedulerWrapper>(
                         task.workflow_run_id,
                         task.attempt,
                         task.loc.clone(),
+                        None,
+                        None,
                     )
                     .await?;
                 }

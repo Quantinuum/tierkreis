@@ -3,7 +3,7 @@ This module defines the event format that is emitted by [Executor][crate::execut
 and the [Orchestrator][crate::orchestrator::Orchestrator] that is used to build up the execution
 state of the Workflow so it can be monitored and restarted.
 */
-use std::{collections::HashMap, hash::RandomState};
+use std::{collections::HashMap, hash::RandomState, path::PathBuf};
 
 use bitvec::vec::BitVec;
 use futures::{SinkExt, channel::mpsc};
@@ -128,6 +128,18 @@ impl NodeEvent {
 /// a Running node should be updated to track the progress of the workflow run.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RunningStateUpdate {
+    /// A task node has started running and optionally provides
+    /// paths where its log paths can be retrieved.
+    TaskStarted {
+        /// The location where the stdout pipe logs can be found.
+        ///
+        /// This path should be canonicalized.
+        stdout_log_path: Option<PathBuf>,
+        // The location where the stderr pipe logs can be found.
+        ///
+        /// This path should be canonicalized.
+        stderr_log_path: Option<PathBuf>,
+    },
     /// The node is "switching" and will resolve when the corresponding
     /// condition branch resolves.
     ///
@@ -265,13 +277,20 @@ pub async fn send_running(
     workflow_run_id: Uuid,
     attempt: u32,
     loc: Location,
+    stdout_log_path: Option<PathBuf>,
+    stderr_log_path: Option<PathBuf>,
 ) -> miette::Result<()> {
     let event = RuntimeEvent::WorkflowRun {
         workflow_run_id,
         attempt,
         event: WorkflowRunEvent::NodeEvents(vec![NodeEvent {
             loc,
-            status: NodeStatus::Running { state_update: None },
+            status: NodeStatus::Running {
+                state_update: Some(RunningStateUpdate::TaskStarted {
+                    stdout_log_path,
+                    stderr_log_path,
+                }),
+            },
             name: None,
         }]),
     };

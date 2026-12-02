@@ -1,9 +1,6 @@
 /*!
-This module defines the [`SQliteRuntimeState`] struct which implements [`RuntimeState`]
+This module defines the [`SqliteRuntimeState`] struct which implements [`RuntimeState`]
 that can be used by the tierkreis runtime.
-
-These implementations are intended to be used for testing and debugging as their
-state is not persisted beyond the lifetime of the process.
 */
 use std::{collections::HashMap, env, fmt::Debug, sync::Arc, time::Duration};
 
@@ -754,6 +751,22 @@ impl SqliteWorkflowRunState {
                         state_update: None, ..
                     } => {
                         row.running_time = Some(now);
+                    }
+                    NodeStatus::Running {
+                        state_update:
+                            Some(RunningStateUpdate::TaskStarted {
+                                ref stdout_log_path,
+                                ref stderr_log_path,
+                            }),
+                        ..
+                    } => {
+                        row.running_time = Some(now);
+                        row.stdout_log_path = stdout_log_path
+                            .as_ref()
+                            .map(|x| x.to_string_lossy().into_owned());
+                        row.stderr_log_path = stderr_log_path
+                            .as_ref()
+                            .map(|x| x.to_string_lossy().into_owned());
                     }
                     NodeStatus::Running {
                         state_update: Some(RunningStateUpdate::Switching { cond }),

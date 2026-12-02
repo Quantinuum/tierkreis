@@ -1,6 +1,7 @@
 /*!
 This module defines the central logging and tracing capabilities of the runtime.
 */
+use miette::{Context, IntoDiagnostic, miette};
 use opentelemetry::propagation::TextMapCompositePropagator;
 use opentelemetry::{KeyValue, global, trace::TracerProvider};
 use opentelemetry_otlp::{ExporterBuildError, WithExportConfig, WithTonicConfig};
@@ -10,10 +11,13 @@ use opentelemetry_sdk::propagation::{BaggagePropagator, TraceContextPropagator};
 use opentelemetry_sdk::trace::{SdkTracerProvider, Tracer};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::io::SeekFrom;
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
 };
+use tokio::fs::File;
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::process::Command;
 use tracing_appender::non_blocking::{NonBlocking, WorkerGuard};
 use tracing_opentelemetry::{MetricsLayer, OpenTelemetryLayer};
@@ -22,6 +26,10 @@ use tracing_subscriber::fmt;
 use tracing_subscriber::fmt::writer::BoxMakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
+use uuid::Uuid;
+
+use crate::config::tierkreis_home_dir;
+use crate::location::Location;
 
 /// The log format to use for the runtime.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -217,6 +225,65 @@ fn service_resource(config: &LoggingConfig) -> Resource {
         .build()
 }
 
+pub(crate) fn task_log_dir(
+    run_id: Uuid,
+    attempt: u32,
+    location: &Location,
+    launch_id: Uuid,
+) -> miette::Result<PathBuf> {
+    if location.is_root() {
+        return Err(miette!("Tasks cannot be run as the root location"));
+    }
+
+    Ok(tierkreis_home_dir()
+        .join("logs")
+        .join("v1")
+        .join("runs")
+        .join(run_id.to_string())
+        .join(format!("attempt-{attempt}"))
+        .join(location.to_string())
+        .join(launch_id.to_string()))
+}
+
+// Read the last 20 lines of a file into a String.
+//
+// Useful for reading the tail of log files.
+pub(crate) async fn read_file_tail(file_path: &Path) -> Result<String, miette::Error> {
+    let mut file = File::open(file_path)
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to open file")?;
+    let file_len = file.metadata().await.into_diagnostic()?.len();
+    file.seek(SeekFrom::Start(file_len.saturating_sub(2048)))
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to seek to near file end")?;
+
+    // It's possible that if the lines are too long this will not be a large
+    // enough buffer to get complete lines, but in this case the tail of
+    // the file will not be very readable and we probably don't want to
+    // save something large to the workflow state anyway.
+    let mut buf = Vec::with_capacity(2048);
+    file.read_buf(&mut buf)
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to read file into buffer")?;
+
+    let tail_str = String::from_utf8(buf).into_diagnostic()?;
+    let mut tail_lines = tail_str
+        .lines()
+        .rev()
+        .take(20)
+        .fold(Vec::new(), |mut state, x| {
+            state.push(x);
+            state
+        });
+
+    tail_lines.reverse();
+    let tail = tail_lines.join("\n");
+    Ok(tail)
+}
+
 fn make_writer(path: Option<&Path>) -> BoxMakeWriter {
     if let Some(path) = path {
         let dir = path.parent().unwrap_or_else(|| Path::new("."));
@@ -307,4 +374,55 @@ where
     opentelemetry::global::get_text_map_propagator(|propagator| {
         propagator.inject_context(context, carrier);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::tempdir;
+    use tokio::io::AsyncWriteExt;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn tail_file() -> miette::Result<()> {
+        let dir = tempdir().into_diagnostic()?;
+
+        let log_file_path = dir.path().join("test.log");
+        let mut file = File::create(&log_file_path).await.into_diagnostic()?;
+
+        for num in 0..1000 {
+            file.write(format!("{num}\n").as_bytes())
+                .await
+                .into_diagnostic()?;
+        }
+        file.sync_all().await.into_diagnostic()?;
+
+        let tail = read_file_tail(&log_file_path).await?;
+        assert_eq!(
+            tail,
+            "980\n981\n982\n983\n984\n985\n986\n987\n988\n989\n990\n991\n992\n993\n994\n995\n996\n997\n998\n999"
+        );
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn tail_file_small_file() -> miette::Result<()> {
+        let dir = tempdir().into_diagnostic()?;
+
+        let log_file_path = dir.path().join("test.log");
+        let mut file = File::create(&log_file_path).await.into_diagnostic()?;
+
+        for num in 0..5 {
+            file.write(format!("{num}\n").as_bytes())
+                .await
+                .into_diagnostic()?;
+        }
+        file.sync_all().await.into_diagnostic()?;
+
+        let tail = read_file_tail(&log_file_path).await?;
+        assert_eq!(tail, "0\n1\n2\n3\n4");
+
+        Ok(())
+    }
 }

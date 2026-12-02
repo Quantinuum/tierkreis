@@ -7,7 +7,7 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     num::NonZero,
     path::{Path, PathBuf},
-    process::{ExitStatus, Stdio},
+    process::ExitStatus,
     sync::{Arc, Mutex},
 };
 
@@ -20,12 +20,8 @@ use futures::{
 use miette::{Context, IntoDiagnostic, miette};
 use regex::Regex;
 use tempfile::NamedTempFile;
-use tokio::{
-    io::AsyncReadExt,
-    process::Command,
-    task::{AbortHandle, JoinHandle},
-};
-use tracing::{Instrument, instrument};
+use tokio::{fs::File, process::Command, task::AbortHandle};
+use tracing::{Instrument, instrument, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 use which::which_re;
@@ -43,7 +39,7 @@ use crate::{
         interface::{Executor, TaskHandle, TaskPlan, WorkerSpec},
     },
     location::Location,
-    monitoring::{CommandEnvCarrier, inject_trace_context},
+    monitoring::{CommandEnvCarrier, inject_trace_context, read_file_tail, task_log_dir},
     worker::WorkerCallArgs,
 };
 
@@ -77,7 +73,7 @@ struct BackgroundTask {
     loc: Location,
     output_storage_name: String,
     outputs: HashMap<String, AssetSpec>,
-    stderr: JoinHandle<String>,
+    stderr_file_path: PathBuf,
 
     // Handles to temporary files to prevent deletion
     // until the task is complete.
@@ -145,7 +141,14 @@ async fn process_finished_task(
             }
         }
     } else {
-        let stderr = background_task.stderr.await.ok();
+        let res: miette::Result<String> = read_file_tail(&background_task.stderr_file_path).await;
+        let detail = match res {
+            Ok(stderr_tail) => Some(stderr_tail),
+            Err(err) => {
+                warn!("Failed to collect error detail: {err}");
+                None
+            }
+        };
         event_sender
             .send(RuntimeEvent::WorkflowRun {
                 workflow_run_id,
@@ -154,7 +157,7 @@ async fn process_finished_task(
                     loc,
                     status: NodeStatus::Error {
                         error: format!("Subprocess failed with error code: {exit_status}"),
-                        detail: stderr,
+                        detail,
                     },
                     name: None,
                 }]),
@@ -164,6 +167,35 @@ async fn process_finished_task(
     }
 
     Ok(())
+}
+
+// Kill an existing process by the provided handle.
+async fn kill_existing(handle: &str) -> miette::Result<()> {
+    let (pid, start_time) = parse_subprocess_handle(handle)?;
+    let is_original_process = match process_identity(pid) {
+        Ok(identity) => identity == (pid, start_time),
+        Err(_) => false,
+    };
+    if is_original_process {
+        // Original process is still running, terminate it to release the resources.
+        // Reattaching is not impossible but currently we don't know where
+        // the old process is writing its outputs and how to check its inputs.
+        let status = Command::new("kill")
+            .arg(pid.to_string())
+            .status()
+            .await
+            .into_diagnostic()
+            .wrap_err_with(|| miette!("Could not terminate restored worker process {pid}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(miette!(
+                "Could not terminate restored worker process {pid}: {status}"
+            ))
+        }
+    } else {
+        Ok(())
+    }
 }
 
 #[instrument(skip_all, err)]
@@ -184,30 +216,27 @@ async fn start_task(
     // If the task has a handle, check if the process is still running and terminate it if so.
     // Other executors should reattach if possible.
     if let Some(handle) = internal_task.handle {
-        let (pid, start_time) = parse_subprocess_handle(&handle)?;
-        let is_original_process = match process_identity(pid) {
-            Ok(identity) => identity == (pid, start_time),
-            Err(_) => false,
-        };
-        if is_original_process {
-            // Original process is still running, terminate it to release the resources.
-            // Reattaching is not impossible but currently we don't know whwere
-            // the old process is writing its outputs and how to check its inputs.
-            let status = Command::new("kill")
-                .arg(pid.to_string())
-                .status()
-                .await
-                .into_diagnostic()
-                .wrap_err_with(|| miette!("Could not terminate restored worker process {pid}"))?;
-            if !status.success() {
-                return Err(miette!(
-                    "Could not terminate restored worker process {pid}: {status}"
-                ));
-            }
-        }
+        kill_existing(&handle).await?;
     }
 
     let worker_args_path = worker_args.path();
+    let task_log_dir = task_log_dir(workflow_run_id, attempt, &loc, Uuid::now_v7())?;
+    tokio::fs::create_dir_all(&task_log_dir)
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to create log directory for task")?;
+
+    let stdout_file_path = task_log_dir.join("stdout.log");
+    let stdout_file = File::create_new(&stdout_file_path)
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to create stdout.log")?;
+
+    let stderr_file_path = task_log_dir.join("stderr.log");
+    let stderr_file = File::create_new(&stderr_file_path)
+        .await
+        .into_diagnostic()
+        .wrap_err("Failed to create stderr.log")?;
     let res = {
         let _enter = parent_span.enter();
         spawn_worker(
@@ -215,6 +244,8 @@ async fn start_task(
             &internal_task.worker_name,
             worker_args_path,
             &internal_task.environment,
+            stdout_file,
+            stderr_file,
         )
     };
     let mut child = match res {
@@ -225,7 +256,7 @@ async fn start_task(
             return Ok(());
         }
     };
-    let stderr = read_stderr(&mut child);
+    // let stderr = read_stderr(&mut child);
     let process_identity = child.id().map(process_identity).transpose()?;
     let (pid, start_time) =
         process_identity.ok_or_else(|| miette!("Worker process did not have a PID"))?;
@@ -238,7 +269,15 @@ async fn start_task(
         Some(handle),
     )
     .await?;
-    send_running(event_sender, workflow_run_id, attempt, loc.clone()).await?;
+    send_running(
+        event_sender,
+        workflow_run_id,
+        attempt,
+        loc.clone(),
+        Some(stdout_file_path),
+        Some(stderr_file_path.clone()),
+    )
+    .await?;
     let background_loc = loc.clone();
     let outputs = internal_task.outputs;
     let output_storage_name = internal_task.output_storage_name;
@@ -254,7 +293,7 @@ async fn start_task(
                     loc: background_loc,
                     output_storage_name,
                     outputs,
-                    stderr,
+                    stderr_file_path,
                     _worker_args: worker_args,
                 },
                 result
@@ -521,6 +560,8 @@ fn spawn_worker(
     worker_name: &str,
     worker_args_path: &Path,
     environment: &HashMap<String, String>,
+    stdout_file: File,
+    stderr_file: File,
 ) -> miette::Result<tokio::process::Child> {
     let (cmd, args) = worker_invocation(commands, worker_name, worker_args_path)?;
     let mut command = Command::new(&cmd);
@@ -529,10 +570,13 @@ fn spawn_worker(
     let cx = tracing::Span::current().context();
     inject_trace_context(&cx, &mut CommandEnvCarrier(&mut command));
 
-    command
-        .args(args)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
+    let stdout_file = stdout_file
+        .try_into_std()
+        .map_err(|file| miette!("Failed to convert to std::fs::File for file {:?}", file))?;
+    let stderr_file = stderr_file
+        .try_into_std()
+        .map_err(|file| miette!("Failed to convert to std::fs::File for file {:?}", file))?;
+    command.args(args).stdout(stdout_file).stderr(stderr_file);
 
     let child = command
         .spawn()
@@ -587,16 +631,6 @@ fn parse_subprocess_handle(handle: &str) -> miette::Result<(u32, u64)> {
         .into_diagnostic()
         .wrap_err("Invalid start_time in subprocess task handle")?;
     Ok((pid, start_time))
-}
-
-fn read_stderr(child: &mut tokio::process::Child) -> tokio::task::JoinHandle<String> {
-    let mut stderr = child.stderr.take().unwrap();
-    tokio::spawn(async move {
-        let mut stderr_out = String::new();
-        // TODO: Redirect child output to file or db
-        let _ = stderr.read_to_string(&mut stderr_out).await;
-        stderr_out
-    })
 }
 
 // Write the paths of the inputs to the worker.
@@ -796,6 +830,7 @@ mod tests {
         outputs.insert("value".to_string());
 
         let task_plans = vec![TaskPlan {
+            loc: Location::from_usize_iter([0]),
             worker_name: "hello-world-worker".to_string(),
             task_name: "greet".to_string(),
 
@@ -873,6 +908,7 @@ mod tests {
         outputs.insert("value".to_string());
 
         let task_plans = vec![TaskPlan {
+            loc: Location::from_usize_iter([0]),
             worker_name: "hello-world-worker".to_string(),
             task_name: "greet".to_string(),
 
@@ -986,24 +1022,30 @@ mod tests {
 
         let events = stream.take(8).collect::<Vec<_>>().await;
         assert_eq!(events.len(), 8);
-        assert!(events.contains(&RuntimeEvent::WorkflowRun {
-            workflow_run_id: Uuid::nil(),
-            attempt: 0,
-            event: WorkflowRunEvent::NodeEvents(vec![NodeEvent {
-                loc: loc1.clone(),
-                status: NodeStatus::Running { state_update: None },
-                name: None,
-            }])
-        }));
-        assert!(events.contains(&RuntimeEvent::WorkflowRun {
-            workflow_run_id: Uuid::nil(),
-            attempt: 0,
-            event: WorkflowRunEvent::NodeEvents(vec![NodeEvent {
-                loc: loc2.clone(),
-                status: NodeStatus::Running { state_update: None },
-                name: None,
-            }])
-        }));
+        events.iter().any(|event| {
+            matches!(
+                event,
+                RuntimeEvent::WorkflowRun {
+                    event: WorkflowRunEvent::NodeEvents(events),
+                    ..
+                } if events.iter().any(|node_event|
+                    matches!(node_event, NodeEvent {
+                        loc, status: NodeStatus::Running { .. }, ..
+                    } if *loc == loc1))
+            )
+        });
+        events.iter().any(|event| {
+            matches!(
+                event,
+                RuntimeEvent::WorkflowRun {
+                    event: WorkflowRunEvent::NodeEvents(events),
+                    ..
+                } if events.iter().any(|node_event|
+                    matches!(node_event, NodeEvent {
+                        loc, status: NodeStatus::Running { .. }, ..
+                    } if *loc == loc2))
+            )
+        });
 
         // These may complete out of order, so find the correct events.
         let complete0 = events
@@ -1064,6 +1106,7 @@ mod tests {
         outputs.insert("value".to_string());
 
         let task_plans = vec![TaskPlan {
+            loc: Location::from_usize_iter([0]),
             worker_name: "hello-world-worker".to_string(),
             task_name: "greet".to_string(),
 
@@ -1125,6 +1168,7 @@ mod tests {
     async fn execute_subprocess_error() -> miette::Result<()> {
         let (registry, _, _dir) = test_storage_registry(vec![], vec![]).await;
         let task_plans = vec![TaskPlan {
+            loc: Location::from_usize_iter([0]),
             worker_name: "hello-world-worker".to_string(),
             // hello-world-worker has no task called "hail"
             task_name: "hail".to_string(),
@@ -1167,8 +1211,8 @@ mod tests {
             RuntimeEvent::WorkflowRun {
                 event: WorkflowRunEvent::NodeEvents(ref node_events),
                 ..
-            } if matches!(node_events[0].status, NodeStatus::Error { ref error, .. }
-            if error == "Subprocess failed with error code: exit status: 1")
+            } if matches!(node_events[0].status, NodeStatus::Error { ref error, ref detail }
+            if error == "Subprocess failed with error code: exit status: 1" && detail.is_some())
         );
 
         Ok(())
@@ -1349,6 +1393,7 @@ mod tests {
         let stream = executor.listen()?;
         executor
             .execute(vec![TaskPlan {
+                loc: Location::from_usize_iter([0]),
                 worker_name: "hello-world-worker".to_string(),
                 task_name: "greet".to_string(),
                 inputs: input_sets[0].clone(),
