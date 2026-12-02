@@ -157,6 +157,8 @@ export interface paths {
         /**
          * Get metadata for a specific node in a workflow run.
          *     TODO: Use for profile/executor data
+         *     # Errors
+         * @description Returns an internal server error if the workflow run or node metadata cannot be retrieved.
          */
         get: operations["get_node_metadata"];
         put?: never;
@@ -627,7 +629,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Workflow run attempt not found */
+            /** @description No logs found for node. */
             404: {
                 headers: {
                     [name: string]: unknown;
