@@ -105,7 +105,7 @@ class GenericType:
         """
         if not hasattr(value, "origin"):
             return False
-        return self.origin == value.origin  # type: ignore
+        return self.origin == value.origin  # pyright: ignore
 
 
 @dataclass
