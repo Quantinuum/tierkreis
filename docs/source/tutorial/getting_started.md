@@ -83,7 +83,7 @@ Some of its core features are listed below:
 
 | WMS       | Multi-Language | Hardware Profiles | HPC-Support | Visualization | Monitoring and Reporting | Proprietary Workers |
 | --------- | :------------: | :---------------: | :---------: | :-----------: | :----------------------: | :-----------------: |
-| tierkreis |       [✔](../worker/external_workers.md)       |       [✔](../executors/contexts.md)           |      [✔](../executors/hpc.md)      |       [✔](../tutorial/visualization.md)       |            [✔](../tutorial/logging_and_errors.md)             |          ✔          |
+| tierkreis |       [Docs](../worker/external_workers.md) [Example](../examples/signing_graph.ipynb)       |       [Docs](../executors/contexts.md) [Example](../examples/hpc.ipynb)           |      [Docs](../executors/hpc.md) [Example](../examples/hpc.ipynb)      |       [Docs](../tutorial/visualization.md) [Example](../examples/first_graph.ipynb)       |            [Docs](../tutorial/logging_and_errors.md) <br/> [Example](../examples/errors_and_debugging.ipynb)             |          ✔          |
 
 1. Multi-Language: Workers in any programming language are supported with a lightweight wrapper.
 2. Hardware Profiles: Run the same workflow locally, in HPC centers or in the cloud, by simply switching the hardware profiles.
@@ -97,9 +97,8 @@ Automatic checkpoints help recover after errors without recomputing previous tas
 
 To get up to speed with Tierkreis we recommend the [Beginners' Tutorial](./index.md).
 It will guide you through the core concepts of Tierkreis, how to construct graphs, define workers, and execute them.
-For more advanced topics see the specific contents below.
-
-
+An implementation of QSCI[^1] is available [here](../examples/qsci.ipynb).
+For old materials you can also check out:
 - A small demo tutorial presented at QCUF 2026 can be found in [this](https://github.com/Quantinuum/tierkreis-tutorial) repository.
 - An implementation of multiple workflows in the context of the openQSE SC 26 Demo can be found [here](https://github.com/Quantinuum/tierkreis-sc-demo)
 
