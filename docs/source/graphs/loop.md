@@ -90,7 +90,11 @@ We can refer to this name after execution.
 
 In addition to bounded iteration, the `Graph.loop` method can also define a 'repeat until success' loop.
 First we need to create the graph that constitutes the body of the loop.
-As a toy example, we choose a random number between 1 and 10 inclusive and continue if it is less than 10.
+As a toy example, we choose a random number between 0 and 10 inclusive and continue if it is less than 10.
+```{info}
+This behavior is consistent with `random.randint(0, 10)` and equivalent to `np.rand_int(0, 11)`.
+```
+
 
 ```{code-cell} ipython3
 from typing import NamedTuple
