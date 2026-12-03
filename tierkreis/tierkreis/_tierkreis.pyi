@@ -238,9 +238,13 @@ def create_default_directories() -> None:
     """
 
 def flush_traces() -> None: ...
-def load_runtime_config(path: str | PathLike[str] | None = None) -> RuntimeConfig:
+def load_runtime_config(
+    path: str | PathLike[str] | None = None, create: bool = False
+) -> RuntimeConfig:
     """
-    Load a runtime config, creating the default config when none exists.
+    Load a runtime config from the specified path.
+
+    If `create` is set to `true`, the default config will be created if no config is found at the specified path.
     """
 
 async def new_default(profile: str | None = None) -> Runtime: ...

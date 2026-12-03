@@ -345,18 +345,23 @@ mod tierkreis {
         crate::config::create_default_config(path).map_err(|err| convert_err(py, err))
     }
 
-    /// Load a runtime config, creating the default config when none exists.
+    /// Load a runtime config from the specified path.
+    /// 
+    /// If `create` is set to `true`, the default config will be created if no config is found at the specified path.
+    /// 
     #[pyfunction]
-    #[pyo3(signature = (path=None))]
+    #[pyo3(signature = (path=None, create=false))]
     fn load_runtime_config(
         py: Python<'_>,
         path: Option<std::path::PathBuf>,
+        create: bool,
     ) -> PyResult<PyRuntimeConfig> {
         // Check if path is some, if not try to discover one, if that fails create the default config
         let path = match path {
             Some(path) if path.is_file() => Ok(path),
             None if let Some(discovered) = crate::config::discover_config_path() => Ok(discovered),
-            _ => crate::config::create_default_config(path),
+            _ if create => crate::config::create_default_config(path),
+            _ => Err(miette!("No configuration file found and create is not set")),
         };
         path.and_then(|p| RuntimeConfig::from_file(&p))
             .map(PyRuntimeConfig)
