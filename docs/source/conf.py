@@ -6,8 +6,12 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = "tierkreis"
-copyright = "2025, Quantinuum"
+
+# Alias needed here to prevent naming clash with something else sphinx is doing.
+from importlib.metadata import version as check_version
+
+html_title = f"tierkreis v{check_version('tierkreis')} Documentation"
+copyright = "2026, Quantinuum"
 author = "Quantinuum"
 
 # -- General configuration ---------------------------------------------------
