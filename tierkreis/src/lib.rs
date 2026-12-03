@@ -346,9 +346,9 @@ mod tierkreis {
     }
 
     /// Load a runtime config from the specified path.
-    /// 
+    ///
     /// If `create` is set to `true`, the default config will be created if no config is found at the specified path.
-    /// 
+    ///
     #[pyfunction]
     #[pyo3(signature = (path=None, create=false))]
     fn load_runtime_config(
