@@ -23,8 +23,8 @@ will install the `tkr-aer-worker` script into your virtual environment.
 
 The Aer worker exposes the following elementary tasks to the user.
 
-- `get_compiled_circuit`. A wrapper around `AerBackend.get_compiled_circuit`, which is intended to be parallelised using a Tierkreis `map`.
-- `run_circuit`. A wrapper around `AerBackend.run_circuit`, which is intended to be parallelised using a Tierkreis `map`.
+- `get_compiled_circuit`. A wrapper around `AerBackend.get_compiled_circuit`, which is intended to be parallelized using a Tierkreis `map`.
+- `run_circuit`. A wrapper around `AerBackend.run_circuit`, which is intended to be parallelized using a Tierkreis `map`.
 - `run_circuits`. A wrapper around `AerBackend.run_circuits`, which performs multiple simulations according to the logic in the `process_circuits` method in [pytket-qiskit](https://github.com/Quantinuum/pytket-qiskit/blob/main/pytket/extensions/qiskit/backends/aer.py).
 - `to_qasm3_str`. Converts a pytket `Circuit` to QASM3 using the Qiskit qasm3 module.
 
@@ -60,4 +60,4 @@ print(len(res))
 
 ```
 
-The subgraph `tierkreis.graphs.simulate.compile_simulate.compile_simulate_single` can also be used if the user wants to do additional customisations.
+The subgraph `tierkreis.graphs.simulate.compile_simulate.compile_simulate_single` can also be used if the user wants to do additional customizations.

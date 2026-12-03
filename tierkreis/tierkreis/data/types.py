@@ -1,4 +1,4 @@
-"""Valid Python types for annotating worker functions and their serialisation."""
+"""Valid Python types for annotating worker functions and their serialization."""
 
 import json
 import logging
@@ -49,8 +49,8 @@ logger = logging.getLogger(__name__)
 class NdarraySurrogate(Protocol):
     """A protocol to enable use of numpy.ndarray.
 
-    By default the serialisation will be done using dumps
-    and the deserialisation using `pickle.loads`.
+    By default the serialization will be done using dumps
+    and the deserialization using `pickle.loads`.
 
     The semantics are left to the implementor.
     """
@@ -136,7 +136,7 @@ type JsonType = Container[ElementaryType]
 
 @runtime_checkable
 class Struct(RestrictedNamedTuple[JsonType], Protocol):
-    """Supertype for structs, which are named tuples with JSON-serialisable fields."""
+    """Supertype for structs, which are named tuples with JSON-serializable fields."""
 
 
 type _StructPType = JsonType | Struct

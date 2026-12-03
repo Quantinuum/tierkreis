@@ -44,7 +44,7 @@ The full api is available in the {py:mod}`API Docs <nexus_worker>`.
 ### Subprocess executor
 These run through polling based `qnexus` calls:
 
-- `upload_circuit`. A wrapper around `qnexus.upload`, which is intended to be parallelised using a Tierkreis `map`.
+- `upload_circuit`. A wrapper around `qnexus.upload`, which is intended to be parallelized using a Tierkreis `map`.
 - `start_execute_job`. A wrapper around `qnexus.jobs.start_execute_job` that takes a `BackendConfig` to specify what hardware the circuits should be run on.
 - `is_running`. A wrapper around `qnexus.jobs.status` that will fail if an unsuccessful terminal state is received, return `False` if the job is successfully completed and return `True` otherwise.
 - `upload_hugr`. Similar to `upload_circuit` using the Hugr representation instead.

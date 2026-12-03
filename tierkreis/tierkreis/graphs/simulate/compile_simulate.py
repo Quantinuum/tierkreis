@@ -31,7 +31,7 @@ class SimulateJobInputs(NamedTuple):
         simulator_name (Literal): either 'aer' or 'qulacs'.
         circuits (list[Circuit]): The list of circuits to run.
         n_shots (int): The number of shots (repetitions) of each circuit.
-        compilation_optimisation_level (int): tket optimisation level in [0,1,2,3].
+        compilation_optimisation_level (int): tket optimization level in [0,1,2,3].
     """
 
     simulator_name: TKR[Literal["aer", "qulacs"]]
@@ -46,7 +46,7 @@ class SimulateJobInputsSingle(NamedTuple):
     :fields:
         simulator_name (Literal): either 'aer' or 'qulacs'.
         circuit_shots (tuple[Circuit, int]): The circuits to run and the number of shots.
-        compilation_optimisation_level (int): tket optimisation level in [0,1,2,3].
+        compilation_optimisation_level (int): tket optimization level in [0,1,2,3].
     """
 
     simulator_name: TKR[Literal["aer", "qulacs"]]
@@ -103,7 +103,7 @@ def compile_simulate_single() -> Workflow[
     SimulateJobInputsSingle,
     TKR[BackendResult],
 ]:
-    """CConstruct a graph to simulate a single job on either aer or qulacs.
+    """Construct a graph to simulate a single job on either aer or qulacs.
 
     :return: The graph for the simulation.
     :rtype: Graph[ SimulateJobInputsSingle, TKR[BackendResult], ]
