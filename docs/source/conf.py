@@ -11,7 +11,7 @@
 from importlib.metadata import version as check_version
 
 html_title = f"tierkreis v{check_version('tierkreis')} Documentation"
-copyright = "2025, Quantinuum"
+copyright = "2026, Quantinuum"
 author = "Quantinuum"
 
 # -- General configuration ---------------------------------------------------
