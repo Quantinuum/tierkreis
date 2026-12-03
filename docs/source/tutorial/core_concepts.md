@@ -61,7 +61,9 @@ load the discovered configuration or an explicitly selected file.
 If you want to create a new config you can add `create=True`
 
 ```python
- runtime = await new_from_config(load_runtime_config("tierkreis.toml", create=False))
+from tierkreis.runtime import new_from_config, load_runtime_config
+
+runtime = await new_from_config(load_runtime_config("tierkreis.toml", create=False))
 ```
 
 
