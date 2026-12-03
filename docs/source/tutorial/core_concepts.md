@@ -54,10 +54,18 @@ with runtime:
 ```
 
 `new_default()` uses the built-in runtime configuration;
-use `load_runtime_config()` and `new_from_config()` to
-load the discovered configuration or an explicitly selected file.
 `new_in_memory()` is useful for builtin-only tests, while `new_sqlite_memory()`
 keeps SQL state without writing a database file.
+Use `load_runtime_config()` and `new_from_config()` to
+load the discovered configuration or an explicitly selected file.
+If you want to create a new config you can add `create=True`
+
+```python
+from tierkreis.runtime import new_from_config, load_runtime_config
+
+runtime = await new_from_config(load_runtime_config("tierkreis.toml", create=False))
+```
+
 
 `get_outputs()` decodes JSON-compatible results into Python values. For binary
 formats, `get_raw_outputs()` returns a dictionary mapping output names to their

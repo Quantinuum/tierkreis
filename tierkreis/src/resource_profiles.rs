@@ -98,8 +98,6 @@ struct ExecutionContext {
     #[serde(skip_serializing_if = "Option::is_none")]
     gpu: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    max_concurrency: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     walltime: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     queue: Option<String>,
@@ -147,11 +145,6 @@ impl ExecutionContext {
                 ));
             }
             memory.gib()?;
-        }
-        if self.max_concurrency == Some(0) {
-            return Err(miette!(
-                "Context `{name}` must have a positive max_concurrency"
-            ));
         }
         if let Some(walltime) = &self.walltime {
             let parts = walltime
@@ -227,12 +220,6 @@ impl ResourceProfiles {
             }
         }
 
-        if profiles
-            .values()
-            .any(|context| context.resources.contains_key("max_concurrency"))
-        {
-            tracing::warn!("max_concurrency is validated but not yet enforced by the orchestrator");
-        }
         Ok(Self { profiles })
     }
 

@@ -62,7 +62,7 @@ attempt. The runtime records state derived from these events.
 | `Paused` | Execution has paused, typically at a breakpoint with no other runnable work. It can be resumed. | No |
 | `Completed` | The run finished successfully. | Yes |
 | `Errored` | The run stopped with an error. User intervention is required. A new attempt can be started by restarting nodes. | Yes |
-| `Cancelled` | The run was cancelled. | Yes |
+| `Cancelled` | The run was canceled. | Yes |
 | `NodeEvents` | A batch of updates to individual nodes in the run. | No |
 
 `get_summary(run_id, attempt)` exposes timestamps and paused or errored node locations. 
@@ -81,7 +81,7 @@ The orchestrator and executors emit updates as nodes progress, which can be inve
 | `Paused` | A breakpoint paused the node before execution. | No |
 | `Complete` | The node finished and its output asset references are recorded. | Yes |
 | `Error` | The node failed, with an error message and optional detail. | Yes |
-| `Cancelled` | The node was cancelled. | Yes |
+| `Cancelled` | The node was canceled. | Yes |
 
 For executor-backed tasks the usual progression is `Scheduled` → `Queued` →
 `Running` → `Complete`, but node kinds and executors can skip stages. Input,

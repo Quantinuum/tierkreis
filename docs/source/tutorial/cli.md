@@ -159,8 +159,8 @@ uv run tkr run -g my_project.graphs.he:workflow -i he_input.json \
 You can specify the graph in two ways:
 
 1. **Module path (default):** `module.path:function_name`
-   - Example: `examples.hello_world:hello_graph`
-   - Example: `./my_graphs/workflow.py:my_workflow`
+   - Example: `examples.hello_world:hello_wf`
+   - Example: `./tkr/graphs/main.py:workflow`
 
 2. **Serialized graph file:** Use `-f/--from-file` to load a graph
 

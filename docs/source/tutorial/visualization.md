@@ -29,11 +29,17 @@ visualize_graph(graph)
 which will block the execution.
 Reloading is not available through the programming interface.
 
-Visualizing workflows and their runs through the CLI:
+Visualizing workflows and their runs through the [CLI](../tutorial/cli.md#tkr-serve):
 ```sh
 uv run tkr serve
 ```
-This requires a configured permanent runtime storage which can be set with `--profile`.
+This requires a configured permanent runtime storage which can be set with `--config`.
+You can create one by invoking
+```python
+from tierkreis.runtime import load_runtime_config
+
+load_runtime_config(create=True)
+```
 
 ## Usage
 

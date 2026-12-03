@@ -23,8 +23,8 @@ will install the `tkr-qulacs-worker` script into your virtual environment.
 
 The Qulacs worker exposes the following elementary tasks to the user.
 
-- `get_compiled_circuit`. A wrapper around `QulacsBackend.get_compiled_circuit`, which is intended to be parallelised using a Tierkreis `map`.
-- `run_circuit`. A wrapper around `QulacsBackend.run_circuit`, which is intended to be parallelised using a Tierkreis `map`.
+- `get_compiled_circuit`. A wrapper around `QulacsBackend.get_compiled_circuit`, which is intended to be parallelized using a Tierkreis `map`.
+- `run_circuit`. A wrapper around `QulacsBackend.run_circuit`, which is intended to be parallelized using a Tierkreis `map`.
 - `run_circuits`. Runs multiple circuits according to the logic defined in the `process_circuits` method in [pytket-qulacs](https://github.com/Quantinuum/pytket-qulacs/blob/main/pytket/extensions/qulacs/backends/qulacs_backend.py#L186).
 
 The full api is available in the {py:mod}`API Docs <qulacs_worker>`.
@@ -59,4 +59,4 @@ print(len(res))
 
 ```
 
-The subgraph `tierkreis.graphs.simulate.compile_simulate.compile_simulate_single` can also be used if the user wants to do additional customisations.
+The subgraph `tierkreis.graphs.simulate.compile_simulate.compile_simulate_single` can also be used if the user wants to do additional customizations.

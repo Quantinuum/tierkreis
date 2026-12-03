@@ -80,7 +80,7 @@ workflow = graph.finish_with_outputs(result)
 
 # After saving the workflow with the runtime:
 workflow_id = await runtime.save_workflow("example", workflow)
-run_id = await runtime.start_new_run(workflow_id, {"value": 1}, profile="laptop")
+run_id = await runtime.start_new_run(workflow_id, {"value": 1}, profile="local")
 ```
 
 The `eval` node receives `cpu` from the builder scope. At runtime, its nested
@@ -119,9 +119,7 @@ setting is used depends on the selected executor.
 | `qpus` | List of QPU identifiers to request. |
 | `extra_scheduler_args` | Map of scheduler options to their string values. For valueless flags, use `extras.flags`. |
 | `extras.flags` | List of valueless scheduler flags, for example `["--exclusive"]`. |
-| `max_concurrency` | Positive concurrency limit; validated but not currently enforced by the orchestrator. |
-
-All fields are optional. `nodes`, `gpu`, and `max_concurrency` must be positive
+All fields are optional. `nodes` and `gpu` must be positive
 when specified. Profile validation accepts positive CPU quantities and
 unit-bearing memory quantities; the HPC executor currently requires a numeric
 `cpu` and an integer `Gi` memory string, and truncates fractional CPU counts.
