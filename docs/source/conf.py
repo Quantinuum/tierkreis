@@ -70,6 +70,7 @@ nb_execution_excludepatterns = [
     "storage_and_executors.ipynb",
     "hpc.ipynb",
     "parallelism.ipynb",
+    "errors_and_debugging.ipynb",
 ]
 myst_enable_extensions = ["dollarmath", "amsmath"]
 
