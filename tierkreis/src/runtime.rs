@@ -20,7 +20,7 @@ use crate::{
         AssetStorage, AssetStorageRegistry, FileAssetStorage, InMemoryStorage, load_assets,
         save_assets,
     },
-    event::{NodeStatus, RuntimeEvent, WorkflowRunEvent},
+    event::{NodeEvent, NodeStatus, RuntimeEvent, WorkflowRunEvent},
     executor::{
         Executor, ExecutorRegistry, HPCExecutor, InMemoryExecutor, PbsWrapper, PjsubWrapper,
         SlurmWrapper, SubprocessExecutor, hpc::spec::ScriptTemplates, nexus::NexusExecutor,
@@ -97,6 +97,46 @@ struct AbortOnDrop(tokio::task::JoinHandle<()>);
 impl Drop for AbortOnDrop {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+pub(crate) fn log_node_events(
+    workflow_id: Uuid,
+    workflow_run_id: Uuid,
+    attempt: u32,
+    node_events: &[NodeEvent],
+) {
+    for node_event in node_events {
+        match &node_event.status {
+            NodeStatus::Scheduled { execution_context } => tracing::info!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, ?execution_context, "node scheduled"
+            ),
+            NodeStatus::Queued { .. } => tracing::info!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, "node queued   "
+            ),
+            NodeStatus::Running { state_update } => tracing::info!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, ?state_update, "node running  "
+            ),
+            NodeStatus::Paused { .. } => tracing::info!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, "node paused"
+            ),
+            NodeStatus::Complete { .. } => tracing::info!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, "node completed"
+            ),
+            NodeStatus::Error { error, .. } => tracing::error!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, ?error, "node errored  "
+            ),
+            NodeStatus::Cancelled => tracing::error!(
+                target: "tierkreis::events", %workflow_id, run_id = %workflow_run_id,
+                attempt, loc = %node_event.loc, "node cancelled"
+            ),
+        }
     }
 }
 
@@ -291,84 +331,7 @@ impl Runtime {
                             tracing::error!(workflow_id = %workflow_id, run_id = %workflow_run_id, attempt, "Workflow cancelled");
                         }
                         WorkflowRunEvent::NodeEvents(node_events) => {
-                            for node_event in node_events {
-                                // Whitespaces are added to align for LogFormat::Compact
-                                match &node_event.status {
-                                    NodeStatus::Scheduled { execution_context } => {
-                                        tracing::info!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            ?execution_context,
-                                            "node scheduled"
-                                        );
-                                    }
-                                    NodeStatus::Queued { .. } => {
-                                        tracing::info!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            "node queued   "
-                                        );
-                                    }
-                                    NodeStatus::Running { state_update } => {
-                                        tracing::info!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            ?state_update,
-                                            "node running  "
-                                        );
-                                    }
-                                    NodeStatus::Paused { .. } => {
-                                        tracing::info!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            "node paused"
-                                        );
-                                    }
-                                    NodeStatus::Complete { .. } => {
-                                        tracing::info!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            "node completed"
-                                        );
-                                    }
-                                    NodeStatus::Error { error, .. } => {
-                                        tracing::error!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            ?error,
-                                            "node errored  "
-                                        );
-                                    }
-                                    NodeStatus::Cancelled => {
-                                        tracing::error!(
-                                            target: "tierkreis::events",
-                                            workflow_id = %workflow_id,
-                                            run_id = %workflow_run_id,
-                                            attempt,
-                                            loc = %node_event.loc,
-                                            "node cancelled"
-                                        );
-                                    }
-                                }
-                            }
+                            log_node_events(workflow_id, workflow_run_id, attempt, node_events);
                         }
                     }
                     workflow_state.write(event).await?;
@@ -431,8 +394,20 @@ impl Runtime {
                     .orchestrator
                     .build_actions(context, workflow_graph)
                     .await?;
+                let plan = self
+                    .orchestrator
+                    .plan_actions(run_id, attempt, actions)
+                    .await;
+                let node_events = plan.node_events().to_vec();
+                let intents = plan.task_intents();
+                if !node_events.is_empty() || !intents.is_empty() {
+                    workflow_run_state
+                        .commit_plan(node_events.clone(), intents)
+                        .await?;
+                    log_node_events(workflow_id, run_id, attempt, &node_events);
+                }
                 self.orchestrator
-                    .perform_actions(run_id, attempt, actions)
+                    .dispatch_plan(run_id, attempt, plan)
                     .await?;
             }
             state_recv.changed().await.into_diagnostic()?;
@@ -852,7 +827,10 @@ mod tests {
     use super::*;
     use crate::{
         builder::{constant, input, link, output, task, workflow},
+        event::NodeEvent,
+        executor::interface::TaskPlan,
         executor::nexus::{NexusClientConfig, client::TLSMode},
+        state::interface::TaskIntent,
     };
     use futures::future::{AbortHandle, Abortable};
     use tempfile::NamedTempFile;
@@ -1221,6 +1199,126 @@ mod tests {
         );
 
         Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resumed_task_uses_persisted_executor_after_profile_changes() -> miette::Result<()> {
+        let directory = tempfile::tempdir().into_diagnostic()?;
+        let profile_dir = directory.path().join("profile");
+        std::fs::create_dir_all(&profile_dir).into_diagnostic()?;
+        let profile_path = profile_dir.join("only.toml");
+        std::fs::write(&profile_path, "executor = 'memory'").into_diagnostic()?;
+        let mut config = RuntimeConfig::memory();
+        config.resources.paths = vec![directory.path().to_path_buf()];
+        config.asset_storage.insert(
+            "file".into(),
+            AssetStorageConfig::File {
+                asset_dir: directory.path().join("assets"),
+            },
+        );
+        config.default_storage_name = "file".into();
+        config.runtime_state = RuntimeStateConfig::Sqlite {
+            memory: false,
+            url: Some(
+                directory
+                    .path()
+                    .join("state.db")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+        };
+        let runtime = Runtime::from_config(&config).await?;
+
+        let (run_id, attempt, loc, intent) =
+            prepare_run_with_persisted_task_intent(&runtime).await?;
+        drop(runtime);
+
+        std::fs::write(&profile_path, "executor = 'not-configured'").into_diagnostic()?;
+        let runtime = Arc::new(Runtime::from_config(&config).await?);
+        let state = runtime
+            .state
+            .load_workflow_run_state(run_id, attempt)
+            .await?;
+        let recovered = state
+            .read_task_intent(&loc)
+            .await?
+            .expect("missing task intent");
+        assert_eq!(recovered.plan, intent.plan);
+        assert_eq!(recovered.executor, "memory");
+        run_until_finished(&runtime, run_id, attempt).await?;
+        assert!(state.read(&loc).await?.complete_time.is_some());
+        Ok(())
+    }
+
+    async fn prepare_run_with_persisted_task_intent(
+        runtime: &Runtime,
+    ) -> miette::Result<(Uuid, u32, Location, TaskIntent)> {
+        let mut graph = workflow(["result"]);
+        let input_node = input(&mut graph, "delay_seconds");
+        let task_node = graph.add_node(
+            crate::graph::NodeDefinition::Task {
+                worker_name: "builtin".into(),
+                task_name: "sleep".into(),
+                context: Some("only".into()),
+                executor: None,
+            },
+            ["delay_seconds".into()],
+            ["value".into()],
+        );
+        link(&mut graph, input_node, (task_node, "delay_seconds"))?;
+        let output_node = output(&graph, "result");
+        link(&mut graph, (task_node, "value"), output_node)?;
+        let workflow_id = runtime.save_workflow(None, graph).await?;
+        let (run_id, attempt) = runtime
+            .start_new_run(
+                workflow_id,
+                HashMap::from([("delay_seconds".into(), b"0".to_vec())]),
+                Some("profile".into()),
+            )
+            .await?;
+        let state = runtime
+            .state
+            .load_workflow_run_state(run_id, attempt)
+            .await?;
+        let inputs = state.load_inputs().await?;
+        let loc = Location::root().with_node(task_node);
+        let intent = TaskIntent {
+            executor: "memory".into(),
+            plan: TaskPlan {
+                workflow_run_id: run_id,
+                attempt,
+                loc: loc.clone(),
+                execution_context: Some("only".into()),
+                worker_name: "builtin".into(),
+                task_name: "sleep".into(),
+                inputs: inputs.clone(),
+                outputs: HashSet::from(["value".into()]),
+                output_storage_name: Some("file".into()),
+                resources: HashMap::from([("cpu".into(), serde_json::json!(2))]),
+                environment: HashMap::from([("EXAMPLE".into(), serde_json::json!("original"))]),
+                ..Default::default()
+            },
+        };
+        state
+            .commit_plan(
+                vec![
+                    NodeEvent {
+                        loc: Location::root().with_node(input_node.0),
+                        status: NodeStatus::Complete { outputs: inputs },
+                        name: None,
+                    },
+                    NodeEvent {
+                        loc: loc.clone(),
+                        status: NodeStatus::Scheduled {
+                            execution_context: Some("only".into()),
+                        },
+                        name: None,
+                    },
+                ],
+                vec![intent.clone()],
+            )
+            .await?;
+        Ok((run_id, attempt, loc, intent))
     }
 
     fn empty_hugr() -> miette::Result<hugr::Hugr> {
