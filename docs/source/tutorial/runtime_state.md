@@ -22,7 +22,7 @@ project/
 ├── assets/                   # default file-backed asset storage
 ├── tmp/                      # temporary files, generated HPC executor batch scripts
 ├── tierkreis.log             # default runtime log
-├── state.sqlite              # default persistent SQLite state using the default path
+├── state.sqlite              # default SQLite database for runtime state
 └── <profile>/                # optional fallback resource profile
     └── <context>.toml
 ```
@@ -35,14 +35,12 @@ For configuration discovery, the runtime searches for `tierkreis.toml`
 in the current directory and its ancestors, then the path in `TKR_CONFIG`,
 then `~/.tierkreis/tierkreis.toml`. An explicit `--config` selects a file
 directly.
-```{warning}
-Default runtime state is in memory, so it is lost when the runtime stops even though asset files remain.
-To retain state across restarts, configure persistent SQLite and keep both the database and the referenced asset storage.
-```
-The default asset store writes serialized values as files named by asset key
-under `assets/`. 
-For SQLite, `runtime_state.url` takes precedence over `DATABASE_URL`; if neither is set, the default is `~/.tierkreis/state.sqlite`.
-The database is not used by the default in-memory configuration.
+
+The default runtime stores state in a persistent SQLite database and writes
+serialized assets as files named by asset key under `assets/`. For persistent
+SQLite, the runtime uses `runtime_state.url` if set, then `DATABASE_URL`,
+and falls back to `~/.tierkreis/state.sqlite`. Keep both the database and the
+referenced asset files to recover runs after a restart.
 
 The default log path is `~/.tierkreis/tierkreis.log`; logging configuration can
 change it or direct logs to stderr. Resource profiles are searched separately;
