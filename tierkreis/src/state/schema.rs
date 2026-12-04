@@ -40,6 +40,15 @@ diesel::table! {
 }
 
 diesel::table! {
+    task_intents (run_id, attempt, node_location) {
+        run_id -> Text,
+        attempt -> Integer,
+        node_location -> Text,
+        taskplan -> Binary,
+    }
+}
+
+diesel::table! {
     workflow_run_attempts (id) {
         id -> Integer,
         workflow_run_id -> Text,
@@ -90,6 +99,7 @@ diesel::joinable!(workflow_runs -> workflows (workflow_id));
 diesel::allow_tables_to_appear_in_same_query!(
     node_outputs,
     node_states,
+    task_intents,
     workflow_run_attempts,
     workflow_run_inputs,
     workflow_runs,
