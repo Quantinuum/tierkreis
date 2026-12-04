@@ -30,19 +30,25 @@ use crate::{
     },
     event::{
         EventReceiver, EventSender, NodeEvent, NodeStatus, RunningStateUpdate, RuntimeEvent,
-        send_errors, send_node_events, send_workflow_run_complete, send_workflow_run_errored,
+        send_errors, send_workflow_run_complete, send_workflow_run_errored,
         send_workflow_run_paused,
     },
     executor::{
         ExecutorRegistry,
-        interface::{TaskHandle, TaskPlan},
+        interface::{Executor, TaskHandle, TaskPlan},
     },
     graph::{NodeDefinition, ValuePresence, WorkflowGraph},
     location::Location,
     resource_profiles::{ResolvedContext, ResourceProfiles},
-    state::{WorkflowRunState, interface::NodeState},
+    state::{
+        WorkflowRunState,
+        interface::{NodeState, TaskIntent},
+    },
     workflow_state_query::{collect_input, collect_inputs, load_subgraph_from_asset},
 };
+
+#[cfg(test)]
+use crate::event::send_node_events;
 
 /// `Action` describes an operation the Orchestrator should perform.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,6 +63,11 @@ pub struct Action {
 /// when interpreting a [`WorkflowGraph`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActionKind {
+    /// Restore a previously persisted task decision.
+    RestoreTask {
+        /// The stored executor and task parameters.
+        intent: Box<TaskIntent>,
+    },
     /// An operation performed by a Worker.
     PerformTask {
         /// The name of the Worker to call.
@@ -230,13 +241,7 @@ struct ActionPlan {
 }
 
 impl ActionPlan {
-    fn into_parts(
-        self,
-    ) -> (
-        impl Iterator<Item = NodeEvent>,
-        ExecutorTaskPlans,
-        Option<SetWorkflowState>,
-    ) {
+    fn into_parts(self) -> ExecutionActions {
         let Self {
             tasks,
             pause,
@@ -330,7 +335,42 @@ impl ActionPlan {
             .chain(scheduled)
             .chain(errored);
 
-        (node_events, tasks, set_workflow_state)
+        ExecutionActions {
+            node_events: node_events.collect(),
+            tasks,
+            set_workflow_state,
+        }
+    }
+}
+
+/// The node events and executor tasks produced by planning.
+pub struct ExecutionActions {
+    node_events: Vec<NodeEvent>,
+    tasks: ExecutorTaskPlans,
+    set_workflow_state: Option<SetWorkflowState>,
+}
+
+impl ExecutionActions {
+    /// Node-state events to persist before dispatching tasks.
+    pub fn node_events(&self) -> &[NodeEvent] {
+        &self.node_events
+    }
+
+    /// Durable executor decisions corresponding to the planned tasks.
+    pub fn task_intents(&self) -> Vec<TaskIntent> {
+        self.tasks
+            .iter()
+            .flat_map(|(executor, plans)| {
+                plans.iter().map(|plan| {
+                    let mut plan = plan.clone();
+                    plan.task_handle = None;
+                    TaskIntent {
+                        executor: executor.clone(),
+                        plan,
+                    }
+                })
+            })
+            .collect()
     }
 }
 
@@ -518,7 +558,7 @@ impl Orchestrator {
     /// Create a stream of [`Action`]s based on [`OrchstrationContext`] and a [`WorkflowGraph`].
     ///
     /// This function effectively flattens higher order graph execution into a stream of [`Action`]s
-    /// that can then be processed by the [`perform_actions`] method.
+    /// that can then be converted into an execution plan with [`plan_actions`].
     ///
     /// # Errors
     ///
@@ -637,17 +677,28 @@ impl Orchestrator {
                             context: requested_context,
                             executor: requested_executor,
                             ..
-                        } => stream_action_result(build_task_action(
-                            context.clone().with_execution_context(
+                        } => {
+                            let context = context.clone().with_execution_context(
                                 requested_context.clone(),
                                 requested_executor.clone(),
-                            ),
-                            workflow_graph.clone(),
-                            &node_states,
-                            n,
-                            worker_name,
-                            task_name,
-                        )),
+                            );
+                            let workflow_graph = workflow_graph.clone();
+                            let worker_name = worker_name.clone();
+                            let task_name = task_name.clone();
+                            async move {
+                                build_task_action(
+                                    context,
+                                    workflow_graph,
+                                    &node_states,
+                                    n,
+                                    &worker_name,
+                                    &task_name,
+                                )
+                                .await
+                            }
+                            .into_stream()
+                            .boxed()
+                        }
                         NodeDefinition::Eval {
                             context: node_context,
                             executor: node_executor,
@@ -1559,24 +1610,26 @@ impl Orchestrator {
         })
     }
 
-    /// Perform a series of actions, dispatching to [`Executor`]s when necessary.
-    ///
-    /// # Errors
-    ///
-    /// Will return Err if a Node cannot be run or dispatched.
-    #[instrument(skip(self, actions), fields(run_id = %workflow_run_id, attempt), err)]
-    pub async fn perform_actions(
+    /// Build an execution plan from a series of orchestration actions.
+    #[instrument(skip(self, actions), fields(run_id = %workflow_run_id, attempt))]
+    pub async fn plan_actions(
         &self,
         workflow_run_id: Uuid,
         attempt: u32,
         mut actions: impl Stream<Item = Result<Action, OrchestrationError>> + Unpin,
-    ) -> miette::Result<()> {
+    ) -> ExecutionActions {
         let mut plan = ActionPlan::default();
         while let Some(res) = actions.next().await {
             match res {
                 Ok(Action { loc, kind }) => {
                     debug!("Running action at {loc}, kind: {kind:?}");
                     match kind {
+                        ActionKind::RestoreTask { intent } => {
+                            plan.tasks
+                                .entry(intent.executor)
+                                .or_default()
+                                .push(intent.plan);
+                        }
                         ActionKind::PerformTask {
                             worker_name,
                             task_name,
@@ -1650,25 +1703,55 @@ impl Orchestrator {
             }
         }
 
-        self.apply_plan(workflow_run_id, attempt, plan).await
+        plan.into_parts()
     }
 
+    #[cfg(test)]
     async fn apply_plan(
         &self,
         workflow_run_id: Uuid,
         attempt: u32,
         plan: ActionPlan,
     ) -> miette::Result<()> {
-        let mut event_sender = self.event_sender.clone();
-        let (node_events, tasks, set_workflow_state) = plan.into_parts();
+        self.apply_plan_inner(workflow_run_id, attempt, plan.into_parts())
+            .await
+    }
 
+    #[cfg(test)]
+    async fn apply_plan_inner(
+        &self,
+        workflow_run_id: Uuid,
+        attempt: u32,
+        plan: ExecutionActions,
+    ) -> miette::Result<()> {
+        let mut event_sender = self.event_sender.clone();
         send_node_events(
             &mut event_sender,
             workflow_run_id,
             attempt,
-            node_events.collect(),
+            plan.node_events.clone(),
         )
         .await?;
+        self.dispatch_plan(workflow_run_id, attempt, plan).await
+    }
+
+    /// Dispatch tasks from a plan, after its node events and task intents are persisted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if dispatch events cannot be sent.
+    pub async fn dispatch_plan(
+        &self,
+        workflow_run_id: Uuid,
+        attempt: u32,
+        plan: ExecutionActions,
+    ) -> miette::Result<()> {
+        let mut event_sender = self.event_sender.clone();
+        let ExecutionActions {
+            tasks,
+            set_workflow_state,
+            ..
+        } = plan;
 
         for (name, tasks) in tasks {
             match self
@@ -1677,21 +1760,14 @@ impl Orchestrator {
                 .ok_or_else(|| miette!("Unknown executor `{name}` selected by execution context"))
             {
                 Ok(executor) => {
-                    let locations: Vec<_> = tasks.iter().map(|task| task.loc.clone()).collect();
-                    if let Err(err) = executor
-                        .execute(tasks)
-                        .await
-                        .wrap_err_with(|| format!("Could not run Task Nodes on `{name}`"))
-                    {
-                        send_errors(
-                            &mut event_sender,
-                            workflow_run_id,
-                            attempt,
-                            locations.iter(),
-                            &err,
-                        )
-                        .await?;
-                    }
+                    self.dispatch_individual_tasks(
+                        workflow_run_id,
+                        attempt,
+                        executor.as_ref(),
+                        &name,
+                        tasks,
+                    )
+                    .await?;
                 }
                 Err(err) => {
                     send_errors(
@@ -1720,6 +1796,35 @@ impl Orchestrator {
             }
         }
 
+        Ok(())
+    }
+
+    async fn dispatch_individual_tasks(
+        &self,
+        workflow_run_id: Uuid,
+        attempt: u32,
+        executor: &dyn Executor,
+        name: &str,
+        tasks: Vec<TaskPlan>,
+    ) -> miette::Result<()> {
+        let mut event_sender = self.event_sender.clone();
+        for task in tasks {
+            let loc = task.loc.clone();
+            if let Err(err) = executor
+                .execute(vec![task])
+                .await
+                .wrap_err_with(|| format!("Could not run Task Node on `{name}`"))
+            {
+                send_errors(
+                    &mut event_sender,
+                    workflow_run_id,
+                    attempt,
+                    std::iter::once(&loc),
+                    &err,
+                )
+                .await?;
+            }
+        }
         Ok(())
     }
 
@@ -1758,12 +1863,6 @@ impl Orchestrator {
     }
 }
 
-fn stream_action_result<'a>(
-    res: Result<Action, OrchestrationError>,
-) -> BoxStream<'a, Result<Action, OrchestrationError>> {
-    stream::once(future::ready(res)).boxed()
-}
-
 fn stream_graph_error<'a>(
     location: Location,
     err: miette::Error,
@@ -1780,7 +1879,7 @@ fn stream_graph_error<'a>(
     fields(location = %context.parent_loc.with_node(n)),
     err,
 )]
-fn build_task_action(
+async fn build_task_action(
     context: OrchestrationContext,
     workflow_graph: Arc<WorkflowGraph>,
     node_states: &NodeStates,
@@ -1789,6 +1888,29 @@ fn build_task_action(
     task_name: &str,
 ) -> Result<Action, OrchestrationError> {
     let loc = context.parent_loc.with_node(n);
+    if let Some(mut intent) = context
+        .workflow_run_state
+        .read_task_intent(&loc)
+        .await
+        .map_err(|err| OrchestrationError::StateStorageError {
+            location: loc.clone(),
+            err,
+        })?
+    {
+        intent.plan.task_handle = node_states.get(&loc).and_then(|state| state.handle.clone());
+        return Ok(Action {
+            loc,
+            kind: ActionKind::RestoreTask {
+                intent: Box::new(intent),
+            },
+        });
+    }
+    if let Some(state) = node_states.get(&loc)
+        && state.scheduled_time.is_some()
+        && state.handle.is_none()
+    {
+        tracing::warn!(location = %loc, "Recovering a legacy task without a persisted submission handle; it may already have run");
+    }
     let inputs =
         collect_inputs(&workflow_graph, node_states, &context.parent_loc, n).map_err(|err| {
             OrchestrationError::GraphError {
@@ -2170,6 +2292,20 @@ mod tests {
         Ok(actions)
     }
 
+    async fn plan_and_dispatch_actions(
+        orchestrator: &Orchestrator,
+        workflow_run_id: Uuid,
+        attempt: u32,
+        actions: impl Stream<Item = Result<Action, OrchestrationError>> + Unpin,
+    ) -> miette::Result<()> {
+        let plan = orchestrator
+            .plan_actions(workflow_run_id, attempt, actions)
+            .await;
+        orchestrator
+            .apply_plan_inner(workflow_run_id, attempt, plan)
+            .await
+    }
+
     async fn run_until_inactive(
         mut state_recv: Receiver<RuntimeWatchState>,
         orchestrator: &Orchestrator,
@@ -2189,13 +2325,13 @@ mod tests {
                 .build_actions(context.clone(), workflow_graph.clone())
                 .await?;
 
-            orchestrator
-                .perform_actions(
-                    workflow_run_state.run_id(),
-                    workflow_run_state.attempt(),
-                    actions,
-                )
-                .await?;
+            plan_and_dispatch_actions(
+                orchestrator,
+                workflow_run_state.run_id(),
+                workflow_run_state.attempt(),
+                actions,
+            )
+            .await?;
             state_recv.changed().await.into_diagnostic()?;
         }
         Ok(())
@@ -2411,9 +2547,13 @@ mod tests {
         assert_eq!(actions[0].loc, Location::new("N1")?);
         assert_matches!(actions[0].kind, ActionKind::SetComplete { .. });
 
-        orchestrator
-            .perform_actions(Uuid::nil(), 0, stream::iter(actions.into_iter().map(Ok)))
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            Uuid::nil(),
+            0,
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let input_complete_event = stream.next().await.unwrap();
         let input_complete_outputs = input_complete_event.clone().outputs();
         assert_registry_contains_values(
@@ -2443,13 +2583,13 @@ mod tests {
         );
         assert_matches!(actions[1].kind, ActionKind::WorkflowCompleted {});
 
-        orchestrator
-            .perform_actions(
-                workflow_run_state.run_id(),
-                workflow_run_state.attempt(),
-                stream::iter(actions.into_iter().map(Ok)),
-            )
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            workflow_run_state.run_id(),
+            workflow_run_state.attempt(),
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let output_complete_event = stream.next().await.unwrap();
         let output_complete_outputs = output_complete_event.outputs();
         assert_registry_contains_values(
@@ -2501,9 +2641,13 @@ mod tests {
         assert_eq!(actions[1].loc, Location::new("N1")?);
         assert_matches!(actions[1].kind, ActionKind::SetComplete { .. });
 
-        orchestrator
-            .perform_actions(Uuid::nil(), 0, stream::iter(actions.into_iter().map(Ok)))
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            Uuid::nil(),
+            0,
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
 
         let inputs_complete_event = stream.next().await.unwrap();
         let inputs_complete_outputs = inputs_complete_event.clone().outputs();
@@ -2535,13 +2679,13 @@ mod tests {
         assert_eq!(actions[0].loc, Location::new("N3")?);
         assert_matches!(actions[0].kind, ActionKind::SetRunningEval { .. });
 
-        orchestrator
-            .perform_actions(
-                workflow_run_state.run_id(),
-                workflow_run_state.attempt(),
-                stream::iter(actions.into_iter().map(Ok)),
-            )
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            workflow_run_state.run_id(),
+            workflow_run_state.attempt(),
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let eval_running_event = stream.next().await.unwrap();
         let eval_running_event = match eval_running_event {
             RuntimeEvent::WorkflowRun { event, .. } => event,
@@ -2555,13 +2699,13 @@ mod tests {
         assert_eq!(actions[0].loc, Location::new("N3.N1")?);
         assert_matches!(actions[0].kind, ActionKind::SetComplete { .. });
 
-        orchestrator
-            .perform_actions(
-                workflow_run_state.run_id(),
-                workflow_run_state.attempt(),
-                stream::iter(actions.into_iter().map(Ok)),
-            )
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            workflow_run_state.run_id(),
+            workflow_run_state.attempt(),
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let inner_inputs_complete_event = stream.next().await.unwrap();
         let inner_inputs_complete_outputs = inner_inputs_complete_event.clone().outputs();
         assert_registry_contains_values(
@@ -2581,13 +2725,13 @@ mod tests {
             .await?;
         let actions = next_actions(&orchestrator, &workflow_graph, &workflow_run_state).await?;
 
-        orchestrator
-            .perform_actions(
-                workflow_run_state.run_id(),
-                workflow_run_state.attempt(),
-                stream::iter(actions.into_iter().map(Ok)),
-            )
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            workflow_run_state.run_id(),
+            workflow_run_state.attempt(),
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let inner_output_complete_event = stream.next().await.unwrap();
         let inner_output_complete_outputs = inner_output_complete_event.clone().outputs();
         assert_registry_contains_values(
@@ -2615,9 +2759,13 @@ mod tests {
         workflow_run_state.write(eval_complete_event).await?;
         let actions = next_actions(&orchestrator, &workflow_graph, &workflow_run_state).await?;
 
-        orchestrator
-            .perform_actions(Uuid::nil(), 0, stream::iter(actions.into_iter().map(Ok)))
-            .await?;
+        plan_and_dispatch_actions(
+            &orchestrator,
+            Uuid::nil(),
+            0,
+            stream::iter(actions.into_iter().map(Ok)),
+        )
+        .await?;
         let output_complete_event = stream.next().await.unwrap();
         let output_complete_outputs = output_complete_event.outputs();
         assert_registry_contains_values(
