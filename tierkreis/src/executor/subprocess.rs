@@ -385,15 +385,30 @@ async fn process_tasks(
             // We have space for a new task and there is at least one task pending.
             () = std::future::ready(()), if running.len() < max_concurrency && !pending.is_empty() => {
                 let task = pending.pop_front().expect("Pending queue was unexpectedly empty");
-                start_task(
+                let workflow_run_id = task.workflow_run_id.clone();
+                let attempt = task.attempt.clone();
+                let location= task.loc.clone();
+                let res = start_task(
                     &mut event_sender,
                     &mut abort_handles,
                     &mut running,
                     &worker_commands,
                     task,
                 )
-                .await
-                .expect("Failed to start task");
+                .await;
+
+                match res {
+                    Ok(_) => continue,
+                    Err(err) => send_error(
+                        &mut event_sender,
+                        workflow_run_id,
+                        attempt,
+                        location,
+                        &err,
+                    )
+                    .await
+                    .expect("Failed to send error event"),
+                };
             }
             // A task has been submitted, don't accept it unless we have space for pending tasks.
             Some(internal_task) = task_receiver.next(), if pending.len() < MAX_PENDING_TASKS => {
@@ -411,7 +426,7 @@ async fn process_tasks(
                     None,
                 )
                 .await
-                .expect("Failed to queue task");
+                .expect("Failed to send queued event");
 
                 pending.push_back(internal_task);
             }
@@ -1213,6 +1228,48 @@ mod tests {
                 ..
             } if matches!(node_events[0].status, NodeStatus::Error { ref error, ref detail }
             if error == "Subprocess failed with error code: exit status: 1" && detail.is_some())
+        );
+
+        Ok(())
+    }
+
+    // Test that we can launch a task and listen for errors when the worker
+    // is unable to be spawned.
+    #[tokio::test]
+    async fn execute_non_existing_worker() -> miette::Result<()> {
+        let (registry, _, _dir) = test_storage_registry(vec![], vec![]).await;
+        let task_plans = vec![TaskPlan {
+            loc: Location::from_usize_iter([0]),
+            // This worker should not exist.
+            worker_name: "non-existing-worker".to_string(),
+            task_name: "do-the-thing".to_string(),
+
+            inputs: HashMap::new(),
+
+            ..Default::default()
+        }];
+        let executor =
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+
+        let stream = executor.listen()?;
+        executor.execute(task_plans).await?;
+
+        let events = stream.take(2).collect::<Vec<_>>().await;
+        assert_eq!(events.len(), 2);
+        assert_matches!(
+            events[0],
+            RuntimeEvent::WorkflowRun {
+                event: WorkflowRunEvent::NodeEvents(ref node_events),
+                ..
+            } if matches!(node_events[0].status, NodeStatus::Queued { handle: None })
+        );
+        assert_matches!(
+            events[1],
+            RuntimeEvent::WorkflowRun {
+                event: WorkflowRunEvent::NodeEvents(ref node_events),
+                ..
+            } if matches!(node_events[0].status, NodeStatus::Error { ref error, ref detail }
+            if error == "Could not spawn worker `tkr-non-existing-worker`" && detail.is_some())
         );
 
         Ok(())
