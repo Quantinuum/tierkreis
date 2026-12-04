@@ -1228,6 +1228,31 @@ mod tests {
             ),
         };
         let runtime = Runtime::from_config(&config).await?;
+
+        let (run_id, attempt, loc, intent) =
+            prepare_run_with_persisted_task_intent(&runtime).await?;
+        drop(runtime);
+
+        std::fs::write(&profile_path, "executor = 'not-configured'").into_diagnostic()?;
+        let runtime = Arc::new(Runtime::from_config(&config).await?);
+        let state = runtime
+            .state
+            .load_workflow_run_state(run_id, attempt)
+            .await?;
+        let recovered = state
+            .read_task_intent(&loc)
+            .await?
+            .expect("missing task intent");
+        assert_eq!(recovered.plan, intent.plan);
+        assert_eq!(recovered.executor, "memory");
+        run_until_finished(&runtime, run_id, attempt).await?;
+        assert!(state.read(&loc).await?.complete_time.is_some());
+        Ok(())
+    }
+
+    async fn prepare_run_with_persisted_task_intent(
+        runtime: &Runtime,
+    ) -> miette::Result<(Uuid, u32, Location, TaskIntent)> {
         let mut graph = workflow(["result"]);
         let input_node = input(&mut graph, "delay_seconds");
         let task_node = graph.add_node(
@@ -1293,24 +1318,7 @@ mod tests {
                 vec![intent.clone()],
             )
             .await?;
-        drop(state);
-        drop(runtime);
-
-        std::fs::write(&profile_path, "executor = 'not-configured'").into_diagnostic()?;
-        let runtime = Arc::new(Runtime::from_config(&config).await?);
-        let state = runtime
-            .state
-            .load_workflow_run_state(run_id, attempt)
-            .await?;
-        let recovered = state
-            .read_task_intent(&loc)
-            .await?
-            .expect("missing task intent");
-        assert_eq!(recovered.plan, intent.plan);
-        assert_eq!(recovered.executor, "memory");
-        run_until_finished(&runtime, run_id, attempt).await?;
-        assert!(state.read(&loc).await?.complete_time.is_some());
-        Ok(())
+        Ok((run_id, attempt, loc, intent))
     }
 
     fn empty_hugr() -> miette::Result<hugr::Hugr> {

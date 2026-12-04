@@ -352,11 +352,13 @@ pub struct ExecutionActions {
 
 impl ExecutionActions {
     /// Node-state events to persist before dispatching tasks.
+    #[must_use]
     pub fn node_events(&self) -> &[NodeEvent] {
         &self.node_events
     }
 
     /// Durable executor decisions corresponding to the planned tasks.
+    #[must_use]
     pub fn task_intents(&self) -> Vec<TaskIntent> {
         self.tasks
             .iter()
