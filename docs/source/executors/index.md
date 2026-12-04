@@ -59,6 +59,8 @@ registered asset store for its outputs. The remaining fields depend on
 
 #### `[runtime_state]`
 
+The built-in configuration uses `type = "Sqlite"` and `memory = false`.
+
 | Field | Required | Description |
 | --- | --- | --- |
 | `type` | Yes | `"Memory"` or `"Sqlite"`. |

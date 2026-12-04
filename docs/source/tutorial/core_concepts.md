@@ -78,8 +78,8 @@ The runtime state records workflows, runs, attempts, nodes, and asset keys.
 The asset storage holds the actual data referenced by asset keys.
 Data includes the serialized graph, its inputs and task outputs. 
 
-The default configuration uses in-memory state and file-backed assets; 
-SQLite state and memory assets are also available.
+The default configuration uses persistent SQLite state and file-backed assets.
+In-memory state and asset storage are also available.
 
 Persistent runtimes recover active work after the process is restarted. A user
 can also create a new attempt with `restart_task`; completed data outside the
