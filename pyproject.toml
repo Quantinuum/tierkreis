@@ -16,6 +16,9 @@ target-version = "py312"
 lint.ignore = ["PYI036"]
 format.preview = true
 
+[tool.ty.environment]
+extra-paths = ["docs/source/examples"]
+
 [tool.uv]
 exclude-newer = "P7D"
 exclude-newer-package = { ty = false }

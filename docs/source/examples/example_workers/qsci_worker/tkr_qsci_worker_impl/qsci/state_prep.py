@@ -33,9 +33,9 @@ def make_pool(qubit_number: int) -> list[QubitPauliOperator]:
         pool.append(QubitPauliOperator(terms))
     # Second order:
     for i, j, k, l in itertools.combinations(range(qubit_number), 4):
-        terms1 = {}
-        terms2 = {}
-        terms3 = {}
+        terms1: dict[QubitPauliString, CoeffTypeAccepted] = {}
+        terms2: dict[QubitPauliString, CoeffTypeAccepted] = {}
+        terms3: dict[QubitPauliString, CoeffTypeAccepted] = {}
         for paulis, factor in [
             ("XYXX", 0.125j),
             ("YXXX", 0.125j),

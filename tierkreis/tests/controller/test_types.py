@@ -110,7 +110,7 @@ def test_bytes_roundtrip(ptype: PType) -> None:
     assert ptype == new_type
 
 
-annotated_ptypes: Sequence[tuple[PType, type]] = [
+annotated_ptypes: Sequence[tuple[PType, type[PType]]] = [
     (ptype, type(ptype)) for ptype in ptypes
 ] + [  # Not possible to deserialise without annotations
     (typed_doubler(), Workflow[TKR[int], TKR[int]]),
@@ -126,7 +126,7 @@ annotated_ptypes: Sequence[tuple[PType, type]] = [
 
 
 @pytest.mark.parametrize("annotated_ptype", annotated_ptypes)
-def test_annotated_bytes_roundtrip(annotated_ptype: tuple[PType, type]) -> None:
+def test_annotated_bytes_roundtrip(annotated_ptype: tuple[PType, type[PType]]) -> None:
     ptype, annotation = annotated_ptype
     bs = bytes_from_ptype(ptype)
     new_type = ptype_from_bytes(bs, annotation)
