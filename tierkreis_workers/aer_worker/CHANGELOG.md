@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] - 2026-12-07
+
+### Changed
+- Prepare for v3.2.0 release.
+
+## [3.1.0] - 2026-11-25
+
+### Changed
+- Prepare for 3.1.0 release by @johnchildren in [#841](https://github.com/Quantinuum/tierkreis/pull/841)
+
 ## [3.0.1] - 2026-11-14
 
 ### Changed
@@ -15,10 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Prepare for 3.0 release by @johnchildren in [#812](https://github.com/Quantinuum/tierkreis/pull/812)
 - Allow profiles in justfile by @johnchildren in [#805](https://github.com/Quantinuum/tierkreis/pull/805)
-
-## [3.0.0rc1] - 2026-11-06
-
-### Changed
 - Prepare for v3.0.0rc1 by @johnchildren in [#796](https://github.com/Quantinuum/tierkreis/pull/796)
 - Reorganise imports and module structure by @johnchildren in [#772](https://github.com/Quantinuum/tierkreis/pull/772)
 - Autogenerate changelog for release candidate by @johnchildren in [#733](https://github.com/Quantinuum/tierkreis/pull/733)
@@ -72,9 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release all packages by @johnchildren in [#96](https://github.com/Quantinuum/tierkreis/pull/96)
 - Further refactoring of workers by @johnchildren in [#88](https://github.com/Quantinuum/tierkreis/pull/88)
 
+[3.1.1]: https://github.com/Quantinuum/tierkreis/compare/v3.1.0...v3.1.1
+[3.1.0]: https://github.com/Quantinuum/tierkreis/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0...v3.0.1
-[3.0.0]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0rc1...v3.0.0
-[3.0.0rc1]: https://github.com/Quantinuum/tierkreis/compare/v2.0.6...v3.0.0rc1
+[3.0.0]: https://github.com/Quantinuum/tierkreis/compare/v2.0.6...v3.0.0
 [2.0.6]: https://github.com/Quantinuum/tierkreis/compare/v2.0.4...v2.0.6
 [2.0.4]: https://github.com/Quantinuum/tierkreis/compare/v2.0.2...v2.0.4
 [2.0.2]: https://github.com/Quantinuum/tierkreis/compare/v2.0.1...v2.0.2

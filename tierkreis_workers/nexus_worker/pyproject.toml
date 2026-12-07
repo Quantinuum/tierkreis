@@ -1,6 +1,6 @@
 [project]
 name = "tkr-nexus-worker-impl"
-version = "0.3.0"
+version = "3.1.1"
 description = "A Tierkreis worker for interacting with Nexus."
 authors = [ {name = "Quantinuum Tierkreis Team"} ]
 readme = "README.md"
