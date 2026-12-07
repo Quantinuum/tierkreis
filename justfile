@@ -50,13 +50,25 @@ test: rust-test python-test
 [group('rust recipes')]
 [group('test')]
 rust-test: setup
-  cargo test
+  #!/usr/bin/env bash
+  set -euo pipefail
+  test_root="${DEVENV_STATE}/tests"
+  mkdir -p "$test_root"
+  test_dir="$(mktemp -d "$test_root/run.XXXXXX")"
+  trap 'rm -rf "$test_dir"' EXIT
+  DATABASE_URL="$test_dir/state.sqlite" cargo test
 
 
 [group('python recipes')]
 [group('test')]
 python-test: setup
-  just uvrun dev pytest tierkreis {{pytestargs}}
+  #!/usr/bin/env bash
+  set -euo pipefail
+  test_root="${DEVENV_STATE}/tests"
+  mkdir -p "$test_root"
+  test_dir="$(mktemp -d "$test_root/run.XXXXXX")"
+  trap 'rm -rf "$test_dir"' EXIT
+  DATABASE_URL="$test_dir/state.sqlite" just uvrun dev pytest tierkreis {{pytestargs}}
 
 
 [group('python recipes')]
