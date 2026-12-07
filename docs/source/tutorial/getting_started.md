@@ -50,6 +50,10 @@ workflow = g.finish_with_outputs(y)
 ```
 and run them on different execution platforms:
 
+The examples below use `await` at the top level. To follow them in Python's
+interactive REPL, start it with `python -m asyncio`; Jupyter notebooks support
+top-level `await` already.
+
 ```python
 inputs = InParams(1, 2, 3)._asdict()
 
