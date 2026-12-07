@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use crate::{
     asset_storage::{AssetSpec, AssetStorageRegistry},
-    event::WorkflowRunEvent,
-    executor::interface::TaskHandle,
+    event::{NodeEvent, WorkflowRunEvent},
+    executor::interface::{TaskHandle, TaskPlan},
     graph::WorkflowGraph,
     location::Location,
     workflow_state_query::{NodeCopyFilter, build_node_copy_filter},
@@ -130,6 +130,39 @@ impl NodeState {
 
 /// Identifier and optional name of a saved workflow.
 pub type WorkflowSummary = (Uuid, Option<String>);
+
+/// A durable executor decision for one task in a workflow attempt.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TaskIntent {
+    /// Executor selected for the task.
+    pub executor: String,
+    /// Resolved task parameters. The executor handle is stored in node state.
+    pub plan: TaskPlan,
+}
+
+impl TaskIntent {
+    pub(crate) fn validate_for_attempt(&self, run_id: Uuid, attempt: u32) -> miette::Result<()> {
+        if self.plan.workflow_run_id != run_id || self.plan.attempt != attempt {
+            return Err(miette!(
+                "Task intent belongs to a different workflow attempt"
+            ));
+        }
+        if self.plan.task_handle.is_some() {
+            return Err(miette!("Task handles must be stored in node state"));
+        }
+        Ok(())
+    }
+}
+
+impl std::fmt::Debug for TaskIntent {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TaskIntent")
+            .field("executor", &self.executor)
+            .field("location", &self.plan.loc)
+            .finish_non_exhaustive()
+    }
+}
 
 /// [`RuntimeState`] is an interface to the state of the overall tierkreis runtime, across
 /// all of the running and completed Workflows.
@@ -320,6 +353,17 @@ pub trait WorkflowRunState: Debug + Send + Sync {
     ) -> BoxFuture<'a, miette::Result<Option<AssetSpec>>>;
     /// Update the [`WorkflowRunState`] from a [`WorkflowRunEvent`].
     fn write(&self, event: WorkflowRunEvent) -> BoxFuture<'_, miette::Result<()>>;
+    /// Atomically persist planning events and newly selected task intents.
+    fn commit_plan(
+        &self,
+        events: Vec<NodeEvent>,
+        intents: Vec<TaskIntent>,
+    ) -> BoxFuture<'_, miette::Result<()>>;
+    /// Read a previously selected task intent.
+    fn read_task_intent<'a>(
+        &'a self,
+        location: &'a Location,
+    ) -> BoxFuture<'a, miette::Result<Option<TaskIntent>>>;
     /// Read the state of a Node at the specified [`Location`].
     ///
     /// If the `location` has no existing state, a default [`NodeState`] will be returned.

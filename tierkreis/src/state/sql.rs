@@ -31,12 +31,12 @@ use crate::{
         models::{NewWorkflow, NewWorkflowRun, NewWorkflowRunInput, UpsertWorkflowRun},
         queries::{
             add_run_attempt_metadata, copy_inputs, copy_node_states, get_workflow_run_summary,
-            insert_workflow, insert_workflow_run, insert_workflow_run_attempt,
+            insert_task_intent, insert_workflow, insert_workflow_run, insert_workflow_run_attempt,
             insert_workflow_run_inputs, list_active_runs, list_workflow_run_summaries,
             list_workflows, max_attempt, read_node_state, read_node_states,
-            read_node_states_by_name, read_run_attempt_metadata, read_workflow, read_workflow_run,
-            read_workflow_run_input_from_location, read_workflow_run_inputs, update_node_state,
-            update_workflow_run,
+            read_node_states_by_name, read_run_attempt_metadata, read_task_intent, read_workflow,
+            read_workflow_run, read_workflow_run_input_from_location, read_workflow_run_inputs,
+            update_node_state, update_workflow_run,
         },
     },
     workflow_state_query::NodeCopyFilter,
@@ -46,7 +46,7 @@ use crate::{
     location::Location,
     state::{
         WorkflowRunState,
-        interface::{NodeState, RuntimeState},
+        interface::{NodeState, RuntimeState, TaskIntent},
         models::{NewNodeOutput, UpsertNodeState},
     },
 };
@@ -70,6 +70,18 @@ fn run_migrations(
 /// Type alias for a connection pool to a `SQLite` database.
 type ConnPool =
     diesel_async::pooled_connection::deadpool::Pool<SyncConnectionWrapper<SqliteConnection>>;
+/// Type alias for an active `SQLite` connection.
+type SqliteConn = SyncConnectionWrapper<SqliteConnection>;
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0:?}")]
+struct PlanTransactionError(miette::Report);
+
+impl From<diesel::result::Error> for PlanTransactionError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self(miette!("{error}"))
+    }
+}
 
 /// Build a connection pool for the given `database_url`.
 ///
@@ -592,6 +604,61 @@ impl WorkflowRunState for SqliteWorkflowRunState {
         .boxed()
     }
 
+    fn commit_plan(
+        &self,
+        events: Vec<NodeEvent>,
+        intents: Vec<TaskIntent>,
+    ) -> BoxFuture<'_, miette::Result<()>> {
+        async move {
+            let mut conn = self.get_conn().await?;
+            conn.immediate_transaction::<_, PlanTransactionError, _>(async |conn| {
+                for intent in intents {
+                    intent
+                        .validate_for_attempt(self.run_id, self.attempt)
+                        .map_err(PlanTransactionError)?;
+                    let location = &intent.plan.loc;
+                    if let Some(existing) =
+                        read_task_intent(conn, self.run_id, self.attempt, location)
+                            .await
+                            .map_err(PlanTransactionError)?
+                    {
+                        if existing.executor != intent.executor || existing.plan != intent.plan {
+                            return Err(PlanTransactionError(miette!(
+                                "Conflicting task intent at {location}"
+                            )));
+                        }
+                    } else {
+                        insert_task_intent(conn, &intent)
+                            .await
+                            .map_err(PlanTransactionError)?;
+                    }
+                }
+                self.handle_node_events_on_conn(conn, &events)
+                    .await
+                    .map_err(PlanTransactionError)?;
+                Ok(())
+            })
+            .await
+            .map_err(|err| err.0)?;
+            self.update_sender.send_modify(|watch| {
+                watch.active_runs.insert((self.run_id, self.attempt));
+            });
+            Ok(())
+        }
+        .boxed()
+    }
+
+    fn read_task_intent<'a>(
+        &'a self,
+        location: &'a Location,
+    ) -> BoxFuture<'a, miette::Result<Option<TaskIntent>>> {
+        async move {
+            let mut conn = self.get_conn().await?;
+            read_task_intent(&mut conn, self.run_id, self.attempt, location).await
+        }
+        .boxed()
+    }
+
     fn read<'a>(&'a self, location: &'a Location) -> BoxFuture<'a, miette::Result<NodeState>> {
         async move {
             let mut conn = self.get_conn().await?;
@@ -716,6 +783,22 @@ impl SqliteWorkflowRunState {
 
     #[allow(clippy::too_many_lines)]
     async fn handle_node_events(&self, events: &[NodeEvent]) -> miette::Result<()> {
+        let mut conn = self.get_conn().await?;
+        conn.immediate_transaction::<_, PlanTransactionError, _>(async |conn| {
+            self.handle_node_events_on_conn(conn, events)
+                .await
+                .map_err(PlanTransactionError)
+        })
+        .await
+        .map_err(|err| err.0)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn handle_node_events_on_conn(
+        &self,
+        conn: &mut SqliteConn,
+        events: &[NodeEvent],
+    ) -> miette::Result<()> {
         let workflow_run_id_str = self.run_id.to_string();
         let attempt = self.attempt.try_into().into_diagnostic()?;
         let now = Utc::now().naive_utc();
@@ -879,22 +962,15 @@ impl SqliteWorkflowRunState {
             })
             .collect::<miette::Result<Vec<_>>>()?;
 
-        let mut conn = self
-            .pool
-            .get()
-            .await
-            .into_diagnostic()
-            .wrap_err("Error acquiring connection from pool")?;
-
         if !subgraph_inputs.is_empty() {
-            insert_workflow_run_inputs(&mut conn, subgraph_inputs.into_iter())
+            insert_workflow_run_inputs(conn, subgraph_inputs.into_iter())
                 .await
                 .into_diagnostic()
                 .wrap_err("Failed to insert subgraph inputs")?;
         }
 
         update_node_state(
-            &mut conn,
+            conn,
             &self.run_id.to_string(),
             attempt,
             node_updates,
