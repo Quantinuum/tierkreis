@@ -47,6 +47,7 @@ def defaults_passthru() -> Workflow[Inputs, OuterOutputs]:
     # which results in a type error. The graph builder does not currently
     # support setting integer value defaults that would avoid this.
     # range_3 = g.eval(passthru(), Inputs(g.inputs.start, g.inputs.stop))
-    range_3 = g.const([])
+    empty_range: list[int] = []
+    range_3 = g.const(empty_range)
     range_4 = g.eval(passthru(), Inputs(g.inputs.start, g.inputs.stop, g.const(2)))
     return g.finish_with_outputs(OuterOutputs(range_1, range_2, range_3, range_4))
