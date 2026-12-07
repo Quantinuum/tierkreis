@@ -1,6 +1,6 @@
 [project]
 name = "tkr-quantinuum-worker-impl"
-version = "0.2.1"
+version = "3.1.1"
 description = "A Tierkreis worker for compilation of quanitnuum backends."
 authors = [ {name = "Quantinuum Tierkreis Team"} ]
 readme = "README.md"

@@ -5,9 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-07
+
+### Changed
+- Prepare for v3.2.0 release.
+- Bump guppylang from 1.2.1 to 1.2.3 in the third-party-minor group by @dependabot[bot] in [#870](https://github.com/Quantinuum/tierkreis/pull/870)
+- Consistency by @philipp-seitz in [#867](https://github.com/Quantinuum/tierkreis/pull/867)
+- Remove tierkreis pkg by @philipp-seitz in [#868](https://github.com/Quantinuum/tierkreis/pull/868)
+- Validate workflow graphs on save by @johnchildren in [#863](https://github.com/Quantinuum/tierkreis/pull/863)
+- Add ty to the environment by @johnchildren in [#861](https://github.com/Quantinuum/tierkreis/pull/861)
+- Implement logs endpoint by @johnchildren in [#860](https://github.com/Quantinuum/tierkreis/pull/860)
+- Collect logs for subprocess executor by @johnchildren in [#858](https://github.com/Quantinuum/tierkreis/pull/858)
+- Clean up for 3.1 by @philipp-seitz in [#855](https://github.com/Quantinuum/tierkreis/pull/855)
+- Expose log paths to the state interface by @johnchildren in [#853](https://github.com/Quantinuum/tierkreis/pull/853)
+- Show graphs without runs by @philipp-seitz in [#852](https://github.com/Quantinuum/tierkreis/pull/852)
+- Feat/new workflow page by @philipp-seitz in [#851](https://github.com/Quantinuum/tierkreis/pull/851)
+- Workflow (run) ids by @philipp-seitz in [#845](https://github.com/Quantinuum/tierkreis/pull/845)
+- Add node state values for log files by @johnchildren in [#850](https://github.com/Quantinuum/tierkreis/pull/850)
+- Remove old worker apis by @philipp-seitz in [#843](https://github.com/Quantinuum/tierkreis/pull/843)
+
+### Fixed
+- Workflow run ID in typescript by @philipp-seitz in [#848](https://github.com/Quantinuum/tierkreis/pull/848)
+
 ## [3.1.0] - 2026-11-25
 
 ### Changed
+- Prepare for 3.1.0 release by @johnchildren in [#841](https://github.com/Quantinuum/tierkreis/pull/841)
 - Doc improvements by @philipp-seitz in [#838](https://github.com/Quantinuum/tierkreis/pull/838)
 - Enable dynamic graph loading in visualiser by @johnchildren in [#837](https://github.com/Quantinuum/tierkreis/pull/837)
 - Upgrade node dependencies by @johnchildren in [#836](https://github.com/Quantinuum/tierkreis/pull/836)
@@ -39,17 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Set many linux version for all ARM targets by @johnchildren in [#804](https://github.com/Quantinuum/tierkreis/pull/804)
-- Upgrade v3.0.0rc2 by @johnchildren in [#802](https://github.com/Quantinuum/tierkreis/pull/802)
 
 ## [3.0.0rc2] - 2026-11-09
 
-### Fixed
-- Add back boolean builtins by @johnchildren in [#801](https://github.com/Quantinuum/tierkreis/pull/801)
-- Report node errors on orchestrator failure by @johnchildren in [#789](https://github.com/Quantinuum/tierkreis/pull/789)
-
-## [3.0.0rc1] - 2026-11-06
-
 ### Changed
+- Upgrade v3.0.0rc2 by @johnchildren in [#802](https://github.com/Quantinuum/tierkreis/pull/802)
 - Prepare for v3.0.0rc1 by @johnchildren in [#796](https://github.com/Quantinuum/tierkreis/pull/796)
 - Remove Hugr dependency by @johnchildren in [#791](https://github.com/Quantinuum/tierkreis/pull/791)
 - Remove legacy controller code by @johnchildren in [#782](https://github.com/Quantinuum/tierkreis/pull/782)
@@ -68,19 +85,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update rust dependencies by @johnchildren in [#742](https://github.com/Quantinuum/tierkreis/pull/742)
 - Update docs for breakpoints by @johnchildren in [#726](https://github.com/Quantinuum/tierkreis/pull/726)
 - Add resume to python bindings by @johnchildren in [#725](https://github.com/Quantinuum/tierkreis/pull/725)
-
-### Fixed
-- Executor mpi launcher by @philipp-seitz in [#785](https://github.com/Quantinuum/tierkreis/pull/785)
-- Update runtime profiles hpc test by @johnchildren in [#788](https://github.com/Quantinuum/tierkreis/pull/788)
-- Report executor errors in the workflow run by @johnchildren in [#784](https://github.com/Quantinuum/tierkreis/pull/784)
-- Stubgen path by @philipp-seitz in [#786](https://github.com/Quantinuum/tierkreis/pull/786)
-- Scheduling IfElse fails for shared outputs by @johnchildren in [#768](https://github.com/Quantinuum/tierkreis/pull/768)
-- Ignore duplicate workflow input events by @johnchildren in [#735](https://github.com/Quantinuum/tierkreis/pull/735)
-- Force timeouts on all python tests by @johnchildren in [#741](https://github.com/Quantinuum/tierkreis/pull/741)
-
-## [3.0.0rc0] - 2026-10-26
-
-### Changed
 - Update frontend dependencies by @johnchildren in [#736](https://github.com/Quantinuum/tierkreis/pull/736)
 - Bump version for release candidate by @johnchildren in [#734](https://github.com/Quantinuum/tierkreis/pull/734)
 - Autogenerate changelog for release candidate by @johnchildren in [#733](https://github.com/Quantinuum/tierkreis/pull/733)
@@ -148,10 +152,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Re-enable WAL mode for sqlite by @johnchildren in [#555](https://github.com/Quantinuum/tierkreis/pull/555)
 - Normalize license name by @johnchildren in [#561](https://github.com/Quantinuum/tierkreis/pull/561)
 - Update package metadata by @johnchildren in [#554](https://github.com/Quantinuum/tierkreis/pull/554)
-- Regenerate lockfiles by @johnchildren in [#551](https://github.com/Quantinuum/tierkreis/pull/551)
-- Prepare for 2.1.0 release by @johnchildren in [#550](https://github.com/Quantinuum/tierkreis/pull/550)
 
 ### Fixed
+- Add back boolean builtins by @johnchildren in [#801](https://github.com/Quantinuum/tierkreis/pull/801)
+- Report node errors on orchestrator failure by @johnchildren in [#789](https://github.com/Quantinuum/tierkreis/pull/789)
+- Executor mpi launcher by @philipp-seitz in [#785](https://github.com/Quantinuum/tierkreis/pull/785)
+- Update runtime profiles hpc test by @johnchildren in [#788](https://github.com/Quantinuum/tierkreis/pull/788)
+- Report executor errors in the workflow run by @johnchildren in [#784](https://github.com/Quantinuum/tierkreis/pull/784)
+- Stubgen path by @philipp-seitz in [#786](https://github.com/Quantinuum/tierkreis/pull/786)
+- Scheduling IfElse fails for shared outputs by @johnchildren in [#768](https://github.com/Quantinuum/tierkreis/pull/768)
+- Ignore duplicate workflow input events by @johnchildren in [#735](https://github.com/Quantinuum/tierkreis/pull/735)
+- Force timeouts on all python tests by @johnchildren in [#741](https://github.com/Quantinuum/tierkreis/pull/741)
 - Run cli by @philipp-seitz in [#724](https://github.com/Quantinuum/tierkreis/pull/724)
 - Frontend websocket by @philipp-seitz in [#719](https://github.com/Quantinuum/tierkreis/pull/719)
 - Ruff check by @philipp-seitz in [#698](https://github.com/Quantinuum/tierkreis/pull/698)
@@ -175,6 +186,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add GraphBuilder.embed (refactor init_tmodel) by @acl-cqc in [#342](https://github.com/Quantinuum/tierkreis/pull/342)
 
 ### Changed
+- Regenerate lockfiles by @johnchildren in [#551](https://github.com/Quantinuum/tierkreis/pull/551)
+- Prepare for 2.1.0 release by @johnchildren in [#550](https://github.com/Quantinuum/tierkreis/pull/550)
 - HPC improvements by @philipp-seitz in [#546](https://github.com/Quantinuum/tierkreis/pull/546)
 - Revert CLI tool to python implementation by @johnchildren in [#544](https://github.com/Quantinuum/tierkreis/pull/544)
 - Expand state interface by @johnchildren in [#543](https://github.com/Quantinuum/tierkreis/pull/543)
@@ -372,6 +385,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add tutorials for eval and loop by @mwpb in [#147](https://github.com/Quantinuum/tierkreis/pull/147)
 - Add list to PType by @mwpb in [#133](https://github.com/Quantinuum/tierkreis/pull/133)
 - Support generics in workers by @mwpb in [#129](https://github.com/Quantinuum/tierkreis/pull/129)
+- Add a cli and graph restarting by @philipp-seitz in [#75](https://github.com/Quantinuum/tierkreis/pull/75)
 
 ### Changed
 - Bump versions for release by @mwpb in [#155](https://github.com/Quantinuum/tierkreis/pull/155)
@@ -397,20 +411,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implement Partial by @mwpb in [#93](https://github.com/Quantinuum/tierkreis/pull/93)
 - Update readme by @philipp-seitz in [#99](https://github.com/Quantinuum/tierkreis/pull/99)
 - Eager ifelse by @philipp-seitz in [#90](https://github.com/Quantinuum/tierkreis/pull/90)
-
-### Fixed
-- Map visualization by @philipp-seitz in [#135](https://github.com/Quantinuum/tierkreis/pull/135)
-- Resolve overlapping instances for `map` by @johnchildren in [#138](https://github.com/Quantinuum/tierkreis/pull/138)
-- Keep order of generics in format_pnamedmodel by @mwpb in [#132](https://github.com/Quantinuum/tierkreis/pull/132)
-- Vis for ifelse by @mwpb in [#108](https://github.com/Quantinuum/tierkreis/pull/108)
-- Remove surplus lines on builtin logging by @johnchildren in [#101](https://github.com/Quantinuum/tierkreis/pull/101)
-
-## [2.0.0] - 2025-05-15
-
-### Added
-- Add a cli and graph restarting by @philipp-seitz in [#75](https://github.com/Quantinuum/tierkreis/pull/75)
-
-### Changed
 - Add a release workflow by @johnchildren in [#94](https://github.com/Quantinuum/tierkreis/pull/94)
 - Further refactoring of workers by @johnchildren in [#88](https://github.com/Quantinuum/tierkreis/pull/88)
 - Add a multiple executor by @johnchildren in [#85](https://github.com/Quantinuum/tierkreis/pull/85)
@@ -423,6 +423,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Move python to python subdirectory by @ss2165
 
 ### Fixed
+- Map visualization by @philipp-seitz in [#135](https://github.com/Quantinuum/tierkreis/pull/135)
+- Resolve overlapping instances for `map` by @johnchildren in [#138](https://github.com/Quantinuum/tierkreis/pull/138)
+- Keep order of generics in format_pnamedmodel by @mwpb in [#132](https://github.com/Quantinuum/tierkreis/pull/132)
+- Vis for ifelse by @mwpb in [#108](https://github.com/Quantinuum/tierkreis/pull/108)
+- Remove surplus lines on builtin logging by @johnchildren in [#101](https://github.com/Quantinuum/tierkreis/pull/101)
 - Cli by @philipp-seitz in [#86](https://github.com/Quantinuum/tierkreis/pull/86)
 
 ## [0.7.2] - 2024-06-26
@@ -758,13 +763,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove array type and add Vec type by @ss2165
 - Removed actix dependency from runtime. by @zrho
 
+[3.2.0]: https://github.com/Quantinuum/tierkreis/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Quantinuum/tierkreis/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0rc3...v3.0.0
 [3.0.0rc3]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0rc2...v3.0.0rc3
-[3.0.0rc2]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0rc1...v3.0.0rc2
-[3.0.0rc1]: https://github.com/Quantinuum/tierkreis/compare/v3.0.0rc0...v3.0.0rc1
-[3.0.0rc0]: https://github.com/Quantinuum/tierkreis/compare/v2.1.0...v3.0.0rc0
+[3.0.0rc2]: https://github.com/Quantinuum/tierkreis/compare/v2.1.0...v3.0.0rc2
 [2.1.0]: https://github.com/Quantinuum/tierkreis/compare/v2.0.11...v2.1.0
 [2.0.11]: https://github.com/Quantinuum/tierkreis/compare/v2.0.10...v2.0.11
 [2.0.10]: https://github.com/Quantinuum/tierkreis/compare/v2.0.9...v2.0.10
@@ -775,8 +779,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [2.0.5]: https://github.com/Quantinuum/tierkreis/compare/v2.0.4...v2.0.5
 [2.0.4]: https://github.com/Quantinuum/tierkreis/compare/v2.0.2...v2.0.4
 [2.0.2]: https://github.com/Quantinuum/tierkreis/compare/v2.0.1...v2.0.2
-[2.0.1]: https://github.com/Quantinuum/tierkreis/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/Quantinuum/tierkreis/compare/v0.7.2...v2.0.0
+[2.0.1]: https://github.com/Quantinuum/tierkreis/compare/v0.7.2...v2.0.1
 [0.7.2]: https://github.com/Quantinuum/tierkreis/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Quantinuum/tierkreis/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Quantinuum/tierkreis/compare/v0.6.1...v0.7.0
