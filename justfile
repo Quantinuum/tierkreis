@@ -52,9 +52,7 @@ test: rust-test python-test
 rust-test: setup
   #!/usr/bin/env bash
   set -euo pipefail
-  test_root="${DEVENV_STATE}/tests"
-  mkdir -p "$test_root"
-  test_dir="$(mktemp -d "$test_root/run.XXXXXX")"
+  test_dir="$(mktemp -d "run.XXXXXX")"
   trap 'rm -rf "$test_dir"' EXIT
   DATABASE_URL="$test_dir/state.sqlite" cargo test
 
@@ -64,9 +62,7 @@ rust-test: setup
 python-test: setup
   #!/usr/bin/env bash
   set -euo pipefail
-  test_root="${DEVENV_STATE}/tests"
-  mkdir -p "$test_root"
-  test_dir="$(mktemp -d "$test_root/run.XXXXXX")"
+  test_dir="$(mktemp -d "run.XXXXXX")"
   trap 'rm -rf "$test_dir"' EXIT
   DATABASE_URL="$test_dir/state.sqlite" just uvrun dev pytest tierkreis {{pytestargs}}
 
