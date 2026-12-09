@@ -1,4 +1,8 @@
-use std::{collections::HashMap, env::temp_dir, path::PathBuf};
+use std::{
+    collections::HashMap,
+    env::temp_dir,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +27,9 @@ pub struct RuntimeConfig {
     pub(super) logging_config: Option<LoggingConfig>,
     #[serde(default)]
     pub(super) resources: ResourceSettings,
+
+    #[serde(skip)]
+    pub(super) config_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -85,6 +92,16 @@ impl RuntimeConfig {
         }
     }
 
+    /// Accessor for `config_path`.
+    pub(crate) fn config_path(&self) -> Option<&Path> {
+        self.config_path.as_deref()
+    }
+
+    /// Record the source path for this configuration.
+    pub(crate) fn set_config_path(&mut self, path: &Path) {
+        self.config_path = Some(path.to_path_buf());
+    }
+
     /// Construct a pre-defined config that keeps state in memory and uses temporary
     /// files to mediate with worker subprocesses.
     #[must_use]
@@ -123,6 +140,7 @@ impl RuntimeConfig {
             default_executor_name: "memory".to_string(),
             logging_config: Some(LoggingConfig::default()),
             resources: ResourceSettings::default(),
+            config_path: None,
         }
     }
 
@@ -179,6 +197,7 @@ impl Default for RuntimeConfig {
             default_executor_name: "subprocess".to_string(),
             logging_config: Some(LoggingConfig::default()),
             resources: ResourceSettings::default(),
+            config_path: None,
         }
     }
 }

@@ -115,6 +115,12 @@ impl Runtime {
             executor_registry_from_config(&asset_storage_registry, config).await?;
 
         init_logging_and_tracing(config.logging_config());
+        if let Some(path) = config.config_path() {
+            tracing::info!(
+                config_path = %path.display(),
+                "Using Tierkreis configuration"
+            );
+        }
         let orchestrator = Orchestrator::try_new(
             &asset_storage_registry,
             &executor_registry,

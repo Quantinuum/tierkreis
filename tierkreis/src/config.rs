@@ -231,8 +231,10 @@ impl RuntimeConfig {
         let contents = std::fs::read_to_string(path)
             .into_diagnostic()
             .wrap_err_with(|| format!("Failed to read config file at {}", path.display()))?;
-        Self::from_toml_str(&contents)
-            .wrap_err_with(|| format!("Failed to parse config file at {}", path.display()))
+        let mut config = Self::from_toml_str(&contents)
+            .wrap_err_with(|| format!("Failed to parse config file at {}", path.display()))?;
+        config.set_config_path(path);
+        Ok(config)
     }
 
     /// Parse a `RuntimeConfig` from a TOML string.

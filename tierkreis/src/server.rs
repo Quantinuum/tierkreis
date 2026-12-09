@@ -137,6 +137,12 @@ pub async fn serve_with_config(
         None => RuntimeConfig::load()?,
     };
     init_logging_and_tracing(config.logging_config());
+    if let Some(path) = config.config_path() {
+        tracing::info!(
+            config_path = %path.display(),
+            "Using Tierkreis configuration"
+        );
+    }
     let runtime_state = config.persistent_viewer_state().await?;
     let asset_registry = asset_storage_registry_from_config(&config)?;
     server(runtime_state, asset_registry, host, port, None).await
