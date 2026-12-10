@@ -159,7 +159,11 @@ pub fn discover_config_path() -> Option<PathBuf> {
 /// Returns an error if any of the directories cannot be created.
 pub fn create_default_directories() -> miette::Result<()> {
     let home = tierkreis_home_dir();
-    for dir in [home.join(TMP_DIR_NAME), home.join(ASSETS_DIR_NAME), home.join(STATE_DIR_NAME)] {
+    for dir in [
+        home.join(TMP_DIR_NAME),
+        home.join(ASSETS_DIR_NAME),
+        home.join(STATE_DIR_NAME),
+    ] {
         std::fs::create_dir_all(&dir)
             .into_diagnostic()
             .wrap_err_with(|| format!("Failed to create directory at {}", dir.display()))?;
