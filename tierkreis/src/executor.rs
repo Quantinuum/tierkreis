@@ -7,6 +7,7 @@ pub mod hpc;
 pub mod inmemory;
 pub mod interface;
 pub mod nexus;
+pub mod qdmi;
 #[cfg(unix)]
 pub mod qrmi;
 pub mod subprocess;
@@ -21,6 +22,9 @@ pub use crate::executor::hpc::{
 pub use crate::executor::inmemory::InMemoryExecutor;
 pub use crate::executor::interface::Executor;
 pub use crate::executor::nexus::NexusExecutor;
+pub use crate::executor::qdmi::QdmiExecutorConfig;
+#[cfg(all(feature = "qdmi", target_os = "linux"))]
+pub use crate::executor::qdmi::{QdmiExecutor, QdmiPayload, QdmiProgramFormat};
 #[cfg(unix)]
 pub use crate::executor::qrmi::{QrmiExecutor, QrmiExecutorConfig, QrmiPayload, QrmiResourceType};
 pub use crate::executor::subprocess::SubprocessExecutor;

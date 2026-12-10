@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use crate::executor::qrmi::QrmiExecutorConfig;
 use crate::{
     config::{TKR_ENV_VAR, resource_profile_search_paths, tierkreis_home_dir},
-    executor::{commands::WorkerCommands, hpc::spec::HPCResourceSpec, nexus::NexusClientConfig},
+    executor::{
+        QdmiExecutorConfig, commands::WorkerCommands, hpc::spec::HPCResourceSpec,
+        nexus::NexusClientConfig,
+    },
     monitoring::LoggingConfig,
     resource_profiles::ResourceProfiles,
 };
@@ -175,6 +178,10 @@ pub(super) enum ExecutorConfig {
     },
     Nexus {
         client_config: NexusClientConfig,
+        output_storage_name: String,
+    },
+    Qdmi {
+        config: QdmiExecutorConfig,
         output_storage_name: String,
     },
     #[cfg(unix)]

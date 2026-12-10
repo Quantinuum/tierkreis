@@ -52,6 +52,11 @@ test: rust-test python-test
 rust-test: setup
   cargo test
 
+[group('rust recipes')]
+[group('test')]
+qdmi-test:
+  bash tierkreis/tests/qdmi.sh test
+
 
 [group('python recipes')]
 [group('test')]
@@ -78,7 +83,12 @@ typos:
 [group('lint')]
 rust-lint:
   cargo fmt --check
-  cargo clippy --all-features --all-targets --no-deps -- -D warnings
+  cargo clippy --features pyo3,inspect --all-targets --no-deps -- -D warnings
+
+[group('rust recipes')]
+[group('lint')]
+qdmi-lint:
+  bash tierkreis/tests/qdmi.sh lint
 
 
 [group('python recipes')]
@@ -98,7 +108,7 @@ fix: rust-fix python-fix
 [group('fix')]
 rust-fix:
   cargo fmt
-  cargo clippy --all-features --all-targets --no-deps --fix
+  cargo clippy --features pyo3,inspect --all-targets --no-deps --fix
 
 
 [group('python recipes')]

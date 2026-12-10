@@ -734,6 +734,27 @@ async fn executor_registry_from_config(
                     .await?,
                 ),
             ),
+            #[cfg(all(feature = "qdmi", target_os = "linux"))]
+            ExecutorConfig::Qdmi {
+                config,
+                output_storage_name,
+            } => executor_registry.insert(
+                executor_name.clone(),
+                Box::new(
+                    crate::executor::QdmiExecutor::try_new(
+                        config,
+                        asset_storage_registry,
+                        output_storage_name,
+                    )
+                    .await?,
+                ),
+            ),
+            #[cfg(not(all(feature = "qdmi", target_os = "linux")))]
+            ExecutorConfig::Qdmi { .. } => {
+                return Err(miette!(
+                    "QDMI executor `{executor_name}` requires a Linux source build with the `qdmi` Cargo feature"
+                ));
+            }
             #[cfg(unix)]
             ExecutorConfig::Qrmi {
                 config,
@@ -922,6 +943,68 @@ mod tests {
 
         assert!(error.contains(":result has no source"), "{error}");
         assert_eq!(runtime.state.list_workflows().await?, []);
+        Ok(())
+    }
+
+    #[cfg(all(feature = "qdmi", target_os = "linux"))]
+    #[tokio::test]
+    #[ignore = "requires the QDMI example driver and device from just qdmi-test"]
+    async fn qdmi_runs_a_workflow_on_the_example_device() -> miette::Result<()> {
+        let mut config = RuntimeConfig::memory();
+        config.logging_config = Some(toml::from_str("log_format = 'compact'").into_diagnostic()?);
+        config.executors.insert(
+            "quantum".to_owned(),
+            toml::from_str(
+                r#"
+                type = "Qdmi"
+                output_storage_name = "memory"
+                [config]
+                device_id = "tierkreis.example"
+                token_env = "TKR_QDMI_TEST_TOKEN"
+                "#,
+            )
+            .into_diagnostic()?,
+        );
+        let runtime = Runtime::from_config(&config).await?;
+        let mut graph = workflow(["result"]);
+        let payload = input(&mut graph, "payload");
+        let job = graph.add_node(
+            crate::graph::NodeDefinition::Task {
+                worker_name: "qdmi_worker".to_owned(),
+                task_name: "run".to_owned(),
+                context: None,
+                executor: Some("quantum".to_owned()),
+            },
+            ["payload".to_owned()],
+            ["result".to_owned()],
+        );
+        link(&mut graph, payload, (job, "payload"))?;
+        let result = output(&graph, "result");
+        link(&mut graph, (job, "result"), result)?;
+        let workflow_id = runtime.save_workflow(None, graph).await?;
+        let (run, attempt) = runtime
+            .start_new_run(
+                workflow_id,
+                HashMap::from([(
+                    "payload".to_owned(),
+                    br#"{"format":"qasm2","program":"OPENQASM 2.0; qreg q[5];","shots":32}"#
+                        .to_vec(),
+                )]),
+                None,
+            )
+            .await?;
+        timeout(Duration::from_secs(30), async {
+            tokio::select! {
+                result = runtime.run() => result,
+                result = runtime.wait_for(run, attempt) => result,
+            }
+        })
+        .await
+        .into_diagnostic()??;
+        let outputs = runtime.get_outputs(run, attempt).await?;
+        let histogram: HashMap<String, usize> =
+            serde_json::from_slice(&outputs["result"]).into_diagnostic()?;
+        assert_eq!(histogram.values().sum::<usize>(), 32);
         Ok(())
     }
 

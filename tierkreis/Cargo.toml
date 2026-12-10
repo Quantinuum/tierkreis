@@ -24,6 +24,7 @@ crate-type = ["rlib", "cdylib"]
 default = []
 pyo3 = ["dep:pyo3", "dep:pyo3-async-runtimes"]
 inspect = ["pyo3/experimental-inspect"]
+qdmi = ["dep:base64", "dep:qdmi-rs"]
 
 # Disabled until feature-parity with the existing CLI tool.
 # [[bin]]
@@ -82,6 +83,10 @@ rust-embed = { version = "8.12.0", features = ["mime-guess"] }
 
 [target.'cfg(unix)'.dependencies]
 qrmi = { git = "https://github.com/qiskit-community/qrmi", tag = "0.27.0", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+base64 = { version = "0.22", optional = true }
+qdmi-rs = { path = "../../qdmi-rs", optional = true }
 
 [dev-dependencies]
 async-trait = "0.1.89"
