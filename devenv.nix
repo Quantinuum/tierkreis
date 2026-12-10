@@ -14,9 +14,15 @@ let
 in
 {
   config = {
+    env = {
+      LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
+    };
+    
     packages = [
       pkgs.just
       pkgs.zlib
+      pkgs.cmake
+      pkgs.libclang.lib
       pkgs.maturin
       pkgs.bacon
       pkgs.cargo-nextest

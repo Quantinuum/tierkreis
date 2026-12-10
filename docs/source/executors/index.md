@@ -127,6 +127,7 @@ The runtime currently supports:
 | `Subprocess` | Installed `tkr-*-worker` commands |
 | `Nexus` | Nexus-hosted jobs |
 | `Qrmi` | QRMI execution |
+| `Qdmi` | QDMI 1.4 execution in opt-in Linux source builds |
 | `Hpc` | PBS, PJSUB, or Slurm submission |
 
 The default configuration combines a memory executor for builtins with a
@@ -162,6 +163,61 @@ For `[executors.<name>.config]` on a `Qrmi` executor:
 | `resource_type` | Yes | One of `"ibm-quantum-system"`, `"qiskit-runtime-service"`, `"ibm-quantum-compute-service"`, `"pasqal-cloud"`, `"pasqal-local"`, `"alice-bob-felis"`, `"iqm-server"`, or `"oqtopus"`. |
 | `environment` | No | Map of QRMI settings without the resource-name prefix. If empty, QRMI reads from the process environment. |
 | `poll_interval_secs` | No | Status polling interval in seconds; defaults to `1` and must be positive. |
+
+### QDMI
+
+The QDMI source build uses the QDMI 1.4 versions of `qdmi-rs` and `qdmi-sys`.
+Place both checkouts alongside `tierkreis`. Cargo resolves these paths even
+with the `qdmi` feature disabled. Building with `qdmi` requires CMake, a C++20
+compiler, libclang for bindgen, and a QDMI 1.4 client driver shared library.
+
+Set `QDMI_DRIVER_LIB_DIR` to the absolute directory containing the driver and
+`QDMI_DRIVER_LIB_NAME` to the library name without `lib` or `.so`. Make the
+driver visible to the runtime dynamic loader, for example by including its
+directory in `LD_LIBRARY_PATH`. Set up the driver according to its own
+configuration instructions. The QDMI example driver reads `QDMI_CONF`.
+
+```sh
+cargo build --locked --features qdmi
+maturin develop --manifest-path tierkreis/Cargo.toml --features qdmi
+```
+
+The runtime uses one linked driver per process. Each executor entry selects a
+device by its stable QDMI ID and can use a separate session token.
+
+```toml
+[executors.quantum]
+type = "Qdmi"
+output_storage_name = "file"
+
+[executors.quantum.config]
+device_id = "my-device"
+token_env = "MY_QDMI_TOKEN"
+poll_interval_secs = 1
+```
+
+`token_env` is optional if the driver allows a session without a token. The
+positive polling interval defaults to one second. Route a `qdmi_worker.run`
+task to the configured executor named `quantum` with the same graph metadata
+or resource profiles used by other executors. The task accepts one `payload`
+input and produces one `result` output.
+
+```json
+{"format":"qasm2","program":"OPENQASM 2.0; qreg q[1]; creg c[1]; measure q -> c;","shots":100}
+```
+
+Use source text for `qasm2`, `qasm3`, `qir_base_string`, `qir_adaptive_string`,
+and `iqm_json`. Use standard base64 for `qir_base_module`,
+`qir_adaptive_module`, and `qpy`. The device determines which formats it
+accepts. The result is a JSON object mapping bit strings to counts, for
+example `{"0":100}`. Recovery requires the same driver configuration and a
+device that can retrieve the previously submitted job by ID.
+
+Run `just qdmi-test` and `just qdmi-lint` to build the QDMI example driver and
+exercise the executor locally without quantum hardware. The tests also use
+a deterministic device for lifecycle coverage.
+
+### HPC
 
 For `Hpc`, `scheduler` is `"pbs"`, `"pjsub"`, or `"slurm"`.
 The `[executors.<name>.resources]` can be found [here](./hpc.md)

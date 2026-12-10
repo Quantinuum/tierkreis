@@ -4,3 +4,6 @@ members = ["tierkreis"]
 
 [patch.crates-io]
 portgraph = { git = 'https://github.com/Quantinuum/portgraph.git', branch = "enable-generic-postorder" }
+
+[patch."ssh://git@github.com/Quantinuum/qdmi-sys.git"]
+qdmi-sys = { path = "../qdmi-sys" }
