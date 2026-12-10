@@ -49,7 +49,9 @@ impl RuntimeConfig {
         match &self.runtime_state {
             RuntimeStateConfig::Sqlite { memory: false, url } => match url {
                 Some(url) => Ok(Arc::new(SqliteRuntimeState::try_new_with_url(url).await?)),
-                None => Ok(Arc::new(SqliteRuntimeState::try_new().await?)),
+                None => Err(miette!(
+                    "Persistent SQLite runtime state requires a database URL"
+                )),
             },
             _ => Err(miette!(
                 "The visualization server requires persistent SQLite runtime state"
@@ -113,6 +115,12 @@ impl Runtime {
             executor_registry_from_config(&asset_storage_registry, config).await?;
 
         init_logging_and_tracing(config.logging_config());
+        if let Some(path) = config.config_path() {
+            tracing::info!(
+                config_path = %path.display(),
+                "Using Tierkreis configuration"
+            );
+        }
         let orchestrator = Orchestrator::try_new(
             &asset_storage_registry,
             &executor_registry,
@@ -126,7 +134,11 @@ impl Runtime {
             }
             RuntimeStateConfig::Sqlite { memory: false, url } => match url.as_deref() {
                 Some(url) => Arc::new(SqliteRuntimeState::try_new_with_url(url).await?),
-                None => Arc::new(SqliteRuntimeState::try_new().await?),
+                None => {
+                    return Err(miette!(
+                        "Persistent SQLite runtime state requires a database URL"
+                    ));
+                }
             },
         };
         tracing::info!("Starting Tierkreis runtime");

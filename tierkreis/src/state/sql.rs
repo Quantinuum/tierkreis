@@ -2,7 +2,7 @@
 This module defines the [`SqliteRuntimeState`] struct which implements [`RuntimeState`]
 that can be used by the tierkreis runtime.
 */
-use std::{collections::HashMap, env, fmt::Debug, sync::Arc, time::Duration};
+use std::{collections::HashMap, fmt::Debug, sync::Arc, time::Duration};
 
 use bitvec::vec::BitVec;
 use chrono::Utc;
@@ -127,39 +127,6 @@ pub async fn build_conn_pool_with_url(
     Ok(pool)
 }
 
-/// Build a connection pool for the `SQLite` database specified by the `DATABASE_URL` environment variable.
-///
-/// # Errors
-///
-/// Returns an error when the database directory cannot be created, the pool cannot
-/// be built, a connection cannot be acquired, migrations fail, or `SQLite` pragmas
-/// fail to apply.
-pub async fn build_conn_pool(max_size: Option<usize>) -> miette::Result<ConnPool> {
-    let database_url = match env::var("DATABASE_URL") {
-        Ok(database_url) => database_url,
-        Err(_err) => resolve_default_db_path()
-            .wrap_err("No `DATABASE_URL` set, trying default fall back file paths")?
-            .to_string_lossy()
-            .to_string(),
-    };
-    build_conn_pool_with_url(&database_url, max_size).await
-}
-
-fn resolve_default_db_path() -> Result<std::path::PathBuf, miette::Error> {
-    let fallback = crate::config::tierkreis_home_dir().join("state.sqlite");
-    if let Some(parent) = fallback.parent()
-        && !parent.exists()
-    {
-        std::fs::create_dir_all(parent).map_err(|err| {
-            miette!(
-                "Failed to create directory for SQLite database at {}: {err}",
-                fallback.display()
-            )
-        })?;
-    }
-    Ok(fallback)
-}
-
 /// [`SqliteRuntimeState`] implements [`RuntimeState`] but with a `SQLite` backing
 /// that will be persisted in a `SQLite` database.
 pub struct SqliteRuntimeState {
@@ -169,30 +136,6 @@ pub struct SqliteRuntimeState {
 }
 
 impl SqliteRuntimeState {
-    /// Create a new [`SqliteRuntimeState`] instance.
-    ///
-    /// # Errors
-    ///
-    /// Will return Err if the `SQLite` database connection pool cannot be established.
-    pub async fn try_new() -> miette::Result<Self> {
-        let (sender, receiver) = watch::channel(RuntimeWatchState::default());
-        let pool = build_conn_pool(None)
-            .await
-            .wrap_err("Failed to establish database connection")?;
-        let mut conn = pool
-            .get()
-            .await
-            .into_diagnostic()
-            .wrap_err("Error acquiring connection from pool")?;
-        let interrupted = list_active_runs(&mut conn).await?;
-        sender.send_modify(|watch| watch.active_runs.extend(interrupted));
-        Ok(Self {
-            pool,
-            update_sender: sender,
-            update_receiver: receiver,
-        })
-    }
-
     /// Create a new [`SqliteRuntimeState`] backed by the specified `SQLite` URL.
     ///
     /// # Errors

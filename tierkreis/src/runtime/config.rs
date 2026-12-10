@@ -1,11 +1,15 @@
-use std::{collections::HashMap, env::temp_dir, path::PathBuf};
+use std::{
+    collections::HashMap,
+    env::temp_dir,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
 #[cfg(unix)]
 use crate::executor::qrmi::QrmiExecutorConfig;
 use crate::{
-    config::{TKR_ENV_VAR, resource_profile_search_paths, tierkreis_home_dir},
+    config::{TKR_ENV_VAR, TKR_PROFILE_VAR, asset_dir, resource_profile_search_paths, sqlite_url},
     executor::{commands::WorkerCommands, hpc::spec::HPCResourceSpec, nexus::NexusClientConfig},
     monitoring::LoggingConfig,
     resource_profiles::ResourceProfiles,
@@ -23,6 +27,9 @@ pub struct RuntimeConfig {
     pub(super) logging_config: Option<LoggingConfig>,
     #[serde(default)]
     pub(super) resources: ResourceSettings,
+
+    #[serde(skip)]
+    pub(super) config_path: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -36,6 +43,7 @@ impl ResourceSettings {
     pub(super) fn selected_profile(&self) -> Option<String> {
         self.environment
             .clone()
+            .or_else(|| std::env::var(TKR_PROFILE_VAR).ok())
             .or_else(|| std::env::var(TKR_ENV_VAR).ok())
     }
 
@@ -61,6 +69,37 @@ impl RuntimeConfig {
         let mut logging_config = self.logging_config.take().unwrap_or_default();
         logging_config.set_log_level(log_level);
         self.logging_config = Some(logging_config);
+    }
+
+    /// Returns the `RuntimeState` sqliteurl
+    #[must_use]
+    pub fn sqlite_url(&self) -> Option<String> {
+        match &self.runtime_state {
+            RuntimeStateConfig::Sqlite { memory: false, url } => url.clone(),
+            _ => None,
+        }
+    }
+
+    /// Setter for sqlite.uri configuration.
+    pub(crate) fn set_default_sqlite_url(&mut self, default_url: String) -> bool {
+        if let RuntimeStateConfig::Sqlite { memory: false, url } = &mut self.runtime_state
+            && url.as_deref().is_none_or(str::is_empty)
+        {
+            *url = Some(default_url);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Accessor for `config_path`.
+    pub(crate) fn config_path(&self) -> Option<&Path> {
+        self.config_path.as_deref()
+    }
+
+    /// Record the source path for this configuration.
+    pub(crate) fn set_config_path(&mut self, path: &Path) {
+        self.config_path = Some(path.to_path_buf());
     }
 
     /// Construct a pre-defined config that keeps state in memory and uses temporary
@@ -101,6 +140,7 @@ impl RuntimeConfig {
             default_executor_name: "memory".to_string(),
             logging_config: Some(LoggingConfig::default()),
             resources: ResourceSettings::default(),
+            config_path: None,
         }
     }
 
@@ -119,11 +159,15 @@ impl RuntimeConfig {
 
 impl Default for RuntimeConfig {
     fn default() -> Self {
-        let asset_dir = tierkreis_home_dir().join("assets");
         Self {
             asset_storage: [
                 ("memory".to_string(), AssetStorageConfig::Memory {}),
-                ("file".to_string(), AssetStorageConfig::File { asset_dir }),
+                (
+                    "file".to_string(),
+                    AssetStorageConfig::File {
+                        asset_dir: asset_dir(),
+                    },
+                ),
             ]
             .into_iter()
             .collect(),
@@ -147,12 +191,13 @@ impl Default for RuntimeConfig {
             .collect(),
             runtime_state: RuntimeStateConfig::Sqlite {
                 memory: false,
-                url: None,
+                url: Some(sqlite_url()),
             },
             default_storage_name: "file".to_string(),
             default_executor_name: "subprocess".to_string(),
             logging_config: Some(LoggingConfig::default()),
             resources: ResourceSettings::default(),
+            config_path: None,
         }
     }
 }

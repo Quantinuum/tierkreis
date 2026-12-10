@@ -118,7 +118,11 @@ python-fix: setup
 
 [group('docs')]
 docs profile=dev: (setup profile)
-  @just docs/build {{profile}}
+  #!/usr/bin/env bash
+  set -euo pipefail
+  test_dir="$(mktemp -d)"
+  trap 'rm -rf "$test_dir"' EXIT
+  DATABASE_URL="$test_dir/state.sqlite" just docs/build {{profile}}
 
 
 [group('dev')]
