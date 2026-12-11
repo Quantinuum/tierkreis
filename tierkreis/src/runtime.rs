@@ -723,6 +723,7 @@ async fn executor_registry_from_config(
                 subprocess_storage_name,
                 output_storage_name,
                 worker_commands,
+                max_concurrent_tasks,
             } => executor_registry.insert(
                 executor_name.clone(),
                 Box::new(SubprocessExecutor::try_new(
@@ -730,6 +731,7 @@ async fn executor_registry_from_config(
                     subprocess_storage_name,
                     output_storage_name,
                     worker_commands.clone(),
+                    *max_concurrent_tasks,
                 )?),
             ),
             ExecutorConfig::Nexus {

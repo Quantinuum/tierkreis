@@ -1901,6 +1901,7 @@ mod tests {
                     "file",
                     "file",
                     WorkerCommands::new(),
+                    None,
                 )
                 .unwrap(),
             ),
