@@ -29,13 +29,21 @@ use which::which_re;
 use crate::{
     asset_storage::{
         AssetSpec, AssetStorageRegistry, FileAssetStorage, reserve_asset_specs, transfer_assets,
-    }, event::{
+    },
+    event::{
         EventReceiver, EventSender, NodeEvent, NodeStatus, RuntimeEvent, WorkflowRunEvent,
         send_cancelled, send_complete, send_error, send_queued, send_running,
-    }, executor::{
+    },
+    executor::{
         commands::{WorkerCommands, validate_worker_commands, worker_invocation},
         interface::{Executor, TaskHandle, TaskPlan, WorkerSpec},
-    }, location::Location, monitoring::{CommandEnvCarrier, OperationTimer, inject_trace_context, read_file_tail, task_environment, task_log_dir}, worker::WorkerCallArgs,
+    },
+    location::Location,
+    monitoring::{
+        CommandEnvCarrier, OperationTimer, inject_trace_context, read_file_tail, task_environment,
+        task_log_dir,
+    },
+    worker::WorkerCallArgs,
 };
 
 /// [`SubprocessResourceSpec`] determines what Resources should be available to the
@@ -242,13 +250,7 @@ async fn start_task(
         .into_diagnostic()
         .wrap_err("Failed to create stderr.log")?;
     let mut environment = internal_task.environment;
-    task_environment(
-        &mut environment,
-        workflow_run_id,
-        attempt,
-        &loc,
-        launch_id,
-    );
+    task_environment(&mut environment, workflow_run_id, attempt, &loc, launch_id);
     let res = {
         let _enter = parent_span.enter();
         spawn_worker(

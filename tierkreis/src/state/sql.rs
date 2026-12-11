@@ -23,7 +23,11 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::{
-    asset_storage::AssetSpec, event::{NodeEvent, WorkflowRunEvent}, graph::WorkflowGraph, monitoring::OperationTimer, state::{
+    asset_storage::AssetSpec,
+    event::{NodeEvent, WorkflowRunEvent},
+    graph::WorkflowGraph,
+    monitoring::OperationTimer,
+    state::{
         interface::{RuntimeWatchState, WorkflowRunStateSummary},
         models::{NewWorkflow, NewWorkflowRun, NewWorkflowRunInput, UpsertWorkflowRun},
         queries::{
@@ -35,7 +39,8 @@ use crate::{
             read_workflow_run_input_from_location, read_workflow_run_inputs, update_node_state,
             update_workflow_run,
         },
-    }, workflow_state_query::NodeCopyFilter,
+    },
+    workflow_state_query::NodeCopyFilter,
 };
 use crate::{
     event::{NodeStatus, RunningStateUpdate},

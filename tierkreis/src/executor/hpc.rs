@@ -22,17 +22,26 @@ use uuid::Uuid;
 use which::which_re;
 
 use crate::{
-    asset_storage::{AssetSpec, AssetStorageRegistry, reserve_asset_specs, transfer_assets}, event::{
+    asset_storage::{AssetSpec, AssetStorageRegistry, reserve_asset_specs, transfer_assets},
+    event::{
         EventReceiver, EventSender, RuntimeEvent, send_cancelled, send_complete, send_error,
         send_queued, send_running,
-    }, executor::{
+    },
+    executor::{
         commands::{validate_worker_commands, worker_invocation},
         hpc::spec::{
             ContainerSpec, HPCResourceSpec, JobSpec, MpiSpec, SchedulerStatus, SchedulerWrapper,
             UserSpec, shell_word,
         },
         interface::{Executor, TaskHandle, TaskPlan, WorkerSpec},
-    }, location::Location, monitoring::{EnvironmentCarrier, OperationTimer, QueueTracker, inject_trace_context, metrics_enabled, task_environment}, resource_profiles::downcast, worker::WorkerCallArgs,
+    },
+    location::Location,
+    monitoring::{
+        EnvironmentCarrier, OperationTimer, QueueTracker, inject_trace_context, metrics_enabled,
+        task_environment,
+    },
+    resource_profiles::downcast,
+    worker::WorkerCallArgs,
 };
 
 #[derive(serde::Deserialize, Default)]
