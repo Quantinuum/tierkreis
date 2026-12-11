@@ -2,6 +2,7 @@
 This module defines the central logging and tracing capabilities of the runtime.
 */
 use miette::{Context, IntoDiagnostic, miette};
+use opentelemetry::metrics::MeterProvider;
 use opentelemetry::propagation::TextMapCompositePropagator;
 use opentelemetry::{KeyValue, global, trace::TracerProvider};
 use opentelemetry_otlp::{ExporterBuildError, WithExportConfig, WithTonicConfig};
@@ -12,6 +13,7 @@ use opentelemetry_sdk::trace::{SdkTracerProvider, Tracer};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::SeekFrom;
+use std::time::Instant;
 use std::{
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
@@ -51,6 +53,10 @@ pub struct LoggingConfig {
     otel_endpoint: Option<String>,
     service_name: Option<String>,
     service_namespace: Option<String>,
+    #[serde(default)]
+    otel_traces: bool,
+    #[serde(default)]
+    otel_metrics: bool,
 }
 
 impl Default for LoggingConfig {
@@ -66,6 +72,8 @@ impl Default for LoggingConfig {
             otel_endpoint,
             service_name: Some("tierkreis".to_string()),
             service_namespace: None,
+            otel_traces: false,
+            otel_metrics: false,
         }
     }
 }
@@ -89,8 +97,124 @@ impl LoggingConfig {
 static LOG_GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
 static LOGGING_INITIALIZED: OnceLock<()> = OnceLock::new();
 static TRACER_PROVIDER: Mutex<Option<SdkTracerProvider>> = Mutex::new(None);
+static METER_PROVIDER: Mutex<Option<SdkMeterProvider>> = Mutex::new(None);
+static METRICS: OnceLock<OperationMetrics> = OnceLock::new();
 
-/// Export completed trace spans without shutting down the process-wide provider.
+struct OperationMetrics {
+    duration: opentelemetry::metrics::Histogram<f64>,
+    operations: opentelemetry::metrics::Counter<u64>,
+    bytes: opentelemetry::metrics::Counter<u64>,
+    tasks: opentelemetry::metrics::UpDownCounter<i64>,
+    reused: opentelemetry::metrics::Counter<u64>,
+}
+
+pub(crate) fn metrics_enabled() -> bool {
+    METRICS.get().is_some()
+}
+
+/// A bounded-cardinality duration measurement, inactive without an enabled meter.
+pub(crate) struct OperationTimer {
+    started: Option<Instant>,
+    component: &'static str,
+    operation: &'static str,
+}
+
+impl OperationTimer {
+    pub(crate) fn new(component: &'static str, operation: &'static str) -> Self {
+        Self {
+            started: METRICS.get().map(|_| Instant::now()),
+            component,
+            operation,
+        }
+    }
+}
+
+impl Drop for OperationTimer {
+    fn drop(&mut self) {
+        if let (Some(started), Some(metrics)) = (self.started, METRICS.get()) {
+            let attributes = [
+                KeyValue::new("component", self.component),
+                KeyValue::new("operation", self.operation),
+            ];
+            metrics
+                .duration
+                .record(started.elapsed().as_secs_f64(), &attributes);
+            metrics.operations.add(1, &attributes);
+        }
+    }
+}
+
+pub(crate) fn record_io_bytes(operation: &'static str, bytes: usize) {
+    if let Some(metrics) = METRICS.get() {
+        metrics
+            .bytes
+            .add(bytes as u64, &[KeyValue::new("operation", operation)]);
+    }
+}
+
+pub(crate) struct QueueTracker {
+    executor: &'static str,
+    previous_pending: i64,
+    previous_running: i64,
+}
+
+impl QueueTracker {
+    pub(crate) fn new(executor: &'static str) -> Self {
+        Self {
+            executor,
+            previous_pending: 0,
+            previous_running: 0,
+        }
+    }
+
+    pub(crate) fn record(&mut self, pending: usize, running: usize) {
+        if let Some(metrics) = METRICS.get() {
+            for (state, value, previous) in [
+                ("pending", pending, &mut self.previous_pending),
+                ("running", running, &mut self.previous_running),
+            ] {
+                let value = i64::try_from(value).expect("Task counts fit into i64");
+                metrics.tasks.add(
+                    value - *previous,
+                    &[
+                        KeyValue::new("executor", self.executor),
+                        KeyValue::new("state", state),
+                    ],
+                );
+                *previous = value;
+            }
+        }
+    }
+}
+
+impl Drop for QueueTracker {
+    fn drop(&mut self) {
+        self.record(0, 0);
+    }
+}
+
+pub(crate) fn record_asset_reuse() {
+    if let Some(metrics) = METRICS.get() {
+        metrics.reused.add(1, &[]);
+    }
+}
+
+pub(crate) fn task_environment(
+    environment: &mut HashMap<String, String>,
+    run_id: Uuid,
+    attempt: u32,
+    location: &Location,
+    launch_id: Uuid,
+) {
+    environment.extend([
+        ("TKR_RUN_ID".to_string(), run_id.to_string()),
+        ("TKR_ATTEMPT".to_string(), attempt.to_string()),
+        ("TKR_LOCATION".to_string(), location.to_string()),
+        ("TKR_LAUNCH_ID".to_string(), launch_id.to_string()),
+    ]);
+}
+
+/// Export completed trace spans and metrics without shutting down the providers.
 ///
 /// # Errors
 ///
@@ -104,6 +228,15 @@ pub fn flush_traces() -> miette::Result<()> {
         provider
             .force_flush()
             .map_err(|error| miette::miette!("Failed to flush trace spans: {error}"))?;
+    }
+    let provider = METER_PROVIDER
+        .lock()
+        .map_err(|error| miette!("Failed to lock meter provider: {error}"))?
+        .clone();
+    if let Some(provider) = provider {
+        provider
+            .force_flush()
+            .map_err(|error| miette!("Failed to flush metrics: {error}"))?;
     }
     Ok(())
 }
@@ -120,8 +253,15 @@ pub fn flush_logs() {
     // Shutdown the tracer provider to ensure all spans are flushed
     if let Ok(mut provider) = TRACER_PROVIDER.lock()
         && let Some(p) = provider.take()
+        && let Err(error) = p.shutdown()
     {
-        let _ = p.shutdown();
+        eprintln!("Failed to shut down trace exporter: {error}");
+    }
+    if let Ok(mut provider) = METER_PROVIDER.lock()
+        && let Some(provider) = provider.take()
+        && let Err(error) = provider.shutdown()
+    {
+        eprintln!("Failed to shut down metric exporter: {error}");
     }
 }
 
@@ -195,6 +335,25 @@ where
         .build();
 
     global::set_meter_provider(provider.clone());
+    let meter = provider.meter("tierkreis");
+    METRICS.get_or_init(|| OperationMetrics {
+        duration: meter
+            .f64_histogram("tierkreis.operation.duration")
+            .with_unit("s")
+            .build(),
+        operations: meter.u64_counter("tierkreis.operations").build(),
+        bytes: meter
+            .u64_counter("tierkreis.io.bytes")
+            .with_unit("By")
+            .build(),
+        tasks: meter
+            .i64_up_down_counter("tierkreis.executor.tasks")
+            .build(),
+        reused: meter.u64_counter("tierkreis.asset.reused").build(),
+    });
+    if let Ok(mut stored) = METER_PROVIDER.lock() {
+        *stored = Some(provider.clone());
+    }
 
     Ok(MetricsLayer::new(provider))
 }
@@ -306,8 +465,12 @@ fn init(config: &LoggingConfig, with_telemetry: bool) {
         if with_telemetry && let Some(otlp) = config.otel_endpoint.as_deref() {
             let resource = service_resource(config);
             with_format_layer!(&config.log_format, writer, |fmt_layer| {
-                let tracing = init_tracing_layer(otlp, &resource).expect("Failed to init tracer.");
-                let metrics = init_metrics_layer(otlp, &resource).expect("Failed to init metrics.");
+                let tracing = config
+                    .otel_traces
+                    .then(|| init_tracing_layer(otlp, &resource).expect("Failed to init tracer."));
+                let metrics = config
+                    .otel_metrics
+                    .then(|| init_metrics_layer(otlp, &resource).expect("Failed to init metrics."));
                 let subscriber = tracing_subscriber::registry()
                     .with(filter)
                     .with(fmt_layer)

@@ -16,7 +16,7 @@ use futures::{FutureExt, SinkExt, StreamExt, channel::mpsc, future::BoxFuture, s
 use miette::{Context, IntoDiagnostic, miette};
 use regex::Regex;
 use tokio::{task::AbortHandle, time::MissedTickBehavior};
-use tracing::{instrument, warn};
+use tracing::{Instrument, instrument, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 use which::which_re;
@@ -36,7 +36,10 @@ use crate::{
         interface::{Executor, TaskHandle, TaskPlan, WorkerSpec},
     },
     location::Location,
-    monitoring::{EnvironmentCarrier, inject_trace_context},
+    monitoring::{
+        EnvironmentCarrier, OperationTimer, QueueTracker, inject_trace_context, metrics_enabled,
+        task_environment,
+    },
     resource_profiles::downcast,
     worker::WorkerCallArgs,
 };
@@ -133,6 +136,7 @@ struct BackgroundTaskPlan {
     output_storage_name: String,
     job_id: TaskHandle,
     _worker_args: PathBuf,
+    span: tracing::Span,
 }
 
 struct BackgroundTask {
@@ -142,6 +146,7 @@ struct BackgroundTask {
     outputs: HashMap<String, AssetSpec>,
     output_storage_name: String,
     _worker_args: PathBuf,
+    span: Box<tracing::Span>,
 }
 
 enum TaskRegistration {
@@ -251,6 +256,7 @@ async fn monitor_task<T: SchedulerWrapper>(
         job_id,
         output_storage_name,
         _worker_args: worker_args,
+        span,
     } = internal_task;
     let mut queued_event_sender = event_sender.clone();
     send_queued(
@@ -278,6 +284,7 @@ async fn monitor_task<T: SchedulerWrapper>(
                 outputs,
                 output_storage_name,
                 _worker_args: worker_args,
+                span: Box::new(span),
             },
             status: None,
         },
@@ -305,14 +312,18 @@ async fn check_jobs<T: SchedulerWrapper>(
         return Ok(());
     }
 
-    let statuses = scheduler
-        .check(
-            &jobs
-                .iter()
-                .map(|(_, job_id)| job_id.as_str())
-                .collect::<Vec<_>>(),
-        )
-        .await?;
+    let statuses = {
+        let _timer = OperationTimer::new("scheduler", "poll");
+        scheduler
+            .check(
+                &jobs
+                    .iter()
+                    .map(|(_, job_id)| job_id.as_str())
+                    .collect::<Vec<_>>(),
+            )
+            .instrument(tracing::info_span!("scheduler.poll", jobs = jobs.len()))
+            .await?
+    };
     for (key, job_id) in jobs {
         let Some(status) = statuses.get(&job_id).cloned() else {
             continue;
@@ -348,6 +359,7 @@ async fn check_jobs<T: SchedulerWrapper>(
                 let Some(TaskRegistration::Watching { task, .. }) = job_handles.remove(&key) else {
                     continue;
                 };
+                let span = tracing::info_span!(parent: task.span.as_ref(), "task.completion");
                 process_finished_task(
                     event_sender,
                     job_handles,
@@ -355,6 +367,7 @@ async fn check_jobs<T: SchedulerWrapper>(
                     task,
                     status,
                 )
+                .instrument(span)
                 .await?;
             }
         }
@@ -371,10 +384,30 @@ async fn process_tasks<T: SchedulerWrapper>(
     poll_interval: Duration,
 ) {
     let mut job_handles: JobHandles = HashMap::new();
+    let mut queue_metrics = QueueTracker::new("hpc");
     let mut monitor_interval = tokio::time::interval(poll_interval);
     monitor_interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
 
     loop {
+        if metrics_enabled() {
+            let running = job_handles
+                .values()
+                .filter(|registration| {
+                    matches!(
+                        registration,
+                        TaskRegistration::Watching {
+                            status: Some(SchedulerStatus::Running),
+                            ..
+                        }
+                    )
+                })
+                .count();
+            let registered = job_handles
+                .values()
+                .filter(|registration| matches!(registration, TaskRegistration::Watching { .. }))
+                .count();
+            queue_metrics.record(registered - running, running);
+        }
         tokio::select! {
             // A task has been canceled
             Some((workflow_run_id, attempt, loc)) = cancel_receiver.next() => {
@@ -593,8 +626,18 @@ impl<T: SchedulerWrapper + 'static> HPCExecutor<T> {
             extra_scheduler_args: request.extra_scheduler_args,
             ..Default::default()
         };
+        let launch_id = Uuid::now_v7();
+        tracing::Span::current().record("launch.id", tracing::field::display(launch_id));
+        task_environment(
+            &mut job_spec.environment,
+            task.workflow_run_id,
+            task.attempt,
+            &task.loc,
+            launch_id,
+        );
         let context = tracing::Span::current().context();
         inject_trace_context(&context, &mut EnvironmentCarrier(&mut job_spec.environment));
+        let _timer = OperationTimer::new("scheduler", "submit");
         let result = self.scheduler.submit(job_spec, script_path).await?;
         Ok(result)
     }
@@ -649,10 +692,25 @@ impl<T: SchedulerWrapper + 'static> Executor for HPCExecutor<T> {
             let mut task_sender = self.task_sender.clone();
 
             for task_plan in task_plans {
+                let span = tracing::info_span!(
+                    "task.execute",
+                    run_id = %task_plan.workflow_run_id,
+                    attempt = task_plan.attempt,
+                    location = %task_plan.loc,
+                    worker = %task_plan.worker_name,
+                    task = %task_plan.task_name,
+                    executor = "hpc",
+                    launch.id = tracing::field::Empty,
+                    job.id = tracing::field::Empty,
+                );
+                let _timer = OperationTimer::new("hpc", "prepare");
                 let tmp_paths = self.reserve_tmp_paths(2)?;
                 let worker_args_path = &tmp_paths[0];
                 let script_path = &tmp_paths[1];
-                let (outputs, output_paths) = self.build_outputs(task_plan.outputs.clone()).await?;
+                let (outputs, output_paths) = self
+                    .build_outputs(task_plan.outputs.clone())
+                    .instrument(tracing::info_span!(parent: &span, "task.output_reservation"))
+                    .await?;
                 let worker_args_file = std::fs::File::create(worker_args_path).into_diagnostic()?;
 
                 // If we were given a handle to a previously submitted  job
@@ -663,11 +721,14 @@ impl<T: SchedulerWrapper + 'static> Executor for HPCExecutor<T> {
                 } else {
                     let worker_args = self
                         .build_worker_call_args(&task_plan, output_paths)
+                        .instrument(tracing::info_span!(parent: &span, "task.input_staging"))
                         .await?;
                     serde_json::to_writer(worker_args_file, &worker_args).into_diagnostic()?;
                     self.start_single_job(&task_plan, worker_args_path, script_path)
+                        .instrument(span.clone())
                         .await?
                 };
+                span.record("job.id", &job_id);
 
                 task_sender
                     .send(BackgroundTaskPlan {
@@ -678,6 +739,7 @@ impl<T: SchedulerWrapper + 'static> Executor for HPCExecutor<T> {
                         outputs,
                         output_storage_name: self.output_storage_name.clone(),
                         _worker_args: worker_args_path.clone(),
+                        span,
                     })
                     .await
                     .into_diagnostic()?;

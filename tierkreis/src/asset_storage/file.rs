@@ -15,9 +15,10 @@ use tokio::{
     fs::File,
     io::{AsyncReadExt, AsyncWriteExt},
 };
-use tracing::warn;
+use tracing::{Instrument, warn};
 
 use crate::asset_storage::interface::{AssetKey, AssetKind, AssetStorage};
+use crate::monitoring::{OperationTimer, record_io_bytes};
 
 /// [`FileAssetStorage`] is an implementation of [`AssetStorage`] that stores
 /// Assets in a single directory using file names derived from [`AssetKey`]s.
@@ -55,6 +56,7 @@ impl AssetStorage for FileAssetStorage {
     fn reserve(&self, key: &AssetKey) -> BoxFuture<'_, miette::Result<AssetKind>> {
         let location = self.location(key);
         async move {
+            let _timer = OperationTimer::new("file", "reserve");
             tokio::fs::try_exists(&location)
                 .await
                 .into_diagnostic()
@@ -70,12 +72,14 @@ impl AssetStorage for FileAssetStorage {
                 })
                 .ok_or_else(|| miette!("Asset already exists at location: {}", location.display()))
         }
+        .instrument(tracing::info_span!("asset.file", operation = "reserve"))
         .boxed()
     }
 
     fn save(&self, key: &AssetKey, value: Vec<u8>) -> BoxFuture<'_, miette::Result<AssetKind>> {
         let location = self.location(key);
         async move {
+            let _timer = OperationTimer::new("file", "save");
             let mut file = File::create(&location)
                 .await
                 .into_diagnostic()
@@ -85,17 +89,20 @@ impl AssetStorage for FileAssetStorage {
 
             file.write_all(&value).await.into_diagnostic()?;
             file.flush().await.into_diagnostic()?;
+            record_io_bytes("write", value.len());
 
             Ok(AssetKind::File {
                 root: self.base_dir.clone(),
             })
         }
+        .instrument(tracing::info_span!("asset.file", operation = "save"))
         .boxed()
     }
 
     fn load(&self, key: &AssetKey) -> BoxFuture<'_, miette::Result<Vec<u8>>> {
         let location = self.location(key);
         async move {
+            let _timer = OperationTimer::new("file", "load");
             let mut file = File::open(&location)
                 .await
                 .into_diagnostic()
@@ -105,9 +112,11 @@ impl AssetStorage for FileAssetStorage {
 
             let mut value = Vec::new();
             file.read_to_end(&mut value).await.into_diagnostic()?;
+            record_io_bytes("read", value.len());
 
             Ok(value)
         }
+        .instrument(tracing::info_span!("asset.file", operation = "load"))
         .boxed()
     }
 }

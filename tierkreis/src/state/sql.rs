@@ -26,6 +26,7 @@ use crate::{
     asset_storage::AssetSpec,
     event::{NodeEvent, WorkflowRunEvent},
     graph::WorkflowGraph,
+    monitoring::OperationTimer,
     state::{
         interface::{RuntimeWatchState, WorkflowRunStateSummary},
         models::{NewWorkflow, NewWorkflowRun, NewWorkflowRunInput, UpsertWorkflowRun},
@@ -191,10 +192,12 @@ impl SqliteRuntimeState {
         })
     }
 
+    #[tracing::instrument(skip_all, err, name = "state.pool.get_connection")]
     async fn get_conn(
         &self,
     ) -> miette::Result<Object<AsyncDieselConnectionManager<SyncConnectionWrapper<SqliteConnection>>>>
     {
+        let _timer = OperationTimer::new("sqlite", "get_connection");
         let conn = self.pool.get().await.into_diagnostic().wrap_err_with(|| {
             format!(
                 "Error acquiring connection from pool: {:?}",
@@ -644,10 +647,12 @@ impl WorkflowRunState for SqliteWorkflowRunState {
 }
 
 impl SqliteWorkflowRunState {
+    #[tracing::instrument(skip_all, err, name = "state.pool.get_connection  ")]
     async fn get_conn(
         &self,
     ) -> miette::Result<Object<AsyncDieselConnectionManager<SyncConnectionWrapper<SqliteConnection>>>>
     {
+        let _timer = OperationTimer::new("sqlite", "get_connection");
         let conn = self.pool.get().await.into_diagnostic().wrap_err_with(|| {
             format!(
                 "Error acquiring connection from pool: {:?}",
@@ -659,6 +664,7 @@ impl SqliteWorkflowRunState {
 
     #[allow(clippy::too_many_lines)]
     async fn handle_node_events(&self, events: &[NodeEvent]) -> miette::Result<()> {
+        let _timer = OperationTimer::new("sqlite", "handle_node_events");
         let workflow_run_id_str = self.run_id.to_string();
         let attempt = self.attempt.try_into().into_diagnostic()?;
         let now = Utc::now().naive_utc();
