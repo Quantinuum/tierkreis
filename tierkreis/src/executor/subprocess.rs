@@ -479,9 +479,10 @@ impl SubprocessExecutor {
             return Err(miette!("output_storage_name not in registry"));
         }
         validate_worker_commands(&worker_commands)?;
-        let max_concurrency = max_concurrent_tasks
-            .and_then(NonZero::new)
-            .unwrap_or(std::thread::available_parallelism().into_diagnostic()?);
+        let max_concurrency = match max_concurrent_tasks.and_then(NonZero::new) {
+            Some(max_concurrency) => max_concurrency,
+            None => std::thread::available_parallelism().into_diagnostic()?,
+        };
 
         let background_asset_storage_registry = Arc::clone(asset_storage_registry);
         let (task_sender, task_receiver) = mpsc::channel(64);
