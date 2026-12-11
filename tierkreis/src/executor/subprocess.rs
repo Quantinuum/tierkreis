@@ -29,18 +29,13 @@ use which::which_re;
 use crate::{
     asset_storage::{
         AssetSpec, AssetStorageRegistry, FileAssetStorage, reserve_asset_specs, transfer_assets,
-    },
-    event::{
+    }, event::{
         EventReceiver, EventSender, NodeEvent, NodeStatus, RuntimeEvent, WorkflowRunEvent,
         send_cancelled, send_complete, send_error, send_queued, send_running,
-    },
-    executor::{
+    }, executor::{
         commands::{WorkerCommands, validate_worker_commands, worker_invocation},
         interface::{Executor, TaskHandle, TaskPlan, WorkerSpec},
-    },
-    location::Location,
-    monitoring::{CommandEnvCarrier, inject_trace_context, read_file_tail, task_log_dir},
-    worker::WorkerCallArgs,
+    }, location::Location, monitoring::{CommandEnvCarrier, OperationTimer, inject_trace_context, read_file_tail, task_environment, task_log_dir}, worker::WorkerCallArgs,
 };
 
 /// [`SubprocessResourceSpec`] determines what Resources should be available to the
@@ -65,6 +60,7 @@ struct BackgroundTaskPlan {
     handle: Option<TaskHandle>,
 
     parent_span: tracing::Span,
+    enqueued_at: std::time::Instant,
 }
 
 struct BackgroundTask {
@@ -74,6 +70,7 @@ struct BackgroundTask {
     output_storage_name: String,
     outputs: HashMap<String, AssetSpec>,
     stderr_file_path: PathBuf,
+    span: tracing::Span,
 
     // Handles to temporary files to prevent deletion
     // until the task is complete.
@@ -199,6 +196,7 @@ async fn kill_existing(handle: &str) -> miette::Result<()> {
 }
 
 #[instrument(skip_all, err)]
+#[allow(clippy::too_many_lines)]
 async fn start_task(
     event_sender: &mut EventSender,
     abort_handles: &mut AbortHandles,
@@ -210,6 +208,10 @@ async fn start_task(
     let workflow_run_id = internal_task.workflow_run_id;
     let attempt = internal_task.attempt;
     let parent_span = internal_task.parent_span;
+    parent_span.record(
+        "queue.seconds",
+        internal_task.enqueued_at.elapsed().as_secs_f64(),
+    );
 
     let worker_args = internal_task.worker_args;
 
@@ -220,7 +222,9 @@ async fn start_task(
     }
 
     let worker_args_path = worker_args.path();
-    let task_log_dir = task_log_dir(workflow_run_id, attempt, &loc, Uuid::now_v7())?;
+    let launch_id = Uuid::now_v7();
+    parent_span.record("launch.id", tracing::field::display(launch_id));
+    let task_log_dir = task_log_dir(workflow_run_id, attempt, &loc, launch_id)?;
     tokio::fs::create_dir_all(&task_log_dir)
         .await
         .into_diagnostic()
@@ -237,13 +241,21 @@ async fn start_task(
         .await
         .into_diagnostic()
         .wrap_err("Failed to create stderr.log")?;
+    let mut environment = internal_task.environment;
+    task_environment(
+        &mut environment,
+        workflow_run_id,
+        attempt,
+        &loc,
+        launch_id,
+    );
     let res = {
         let _enter = parent_span.enter();
         spawn_worker(
             worker_commands,
             &internal_task.worker_name,
             worker_args_path,
-            &internal_task.environment,
+            &environment,
             stdout_file,
             stderr_file,
         )
@@ -259,6 +271,7 @@ async fn start_task(
     let process_identity = child.id().map(process_identity).transpose()?;
     let (pid, start_time) =
         process_identity.ok_or_else(|| miette!("Worker process did not have a PID"))?;
+    parent_span.record("process.pid", pid);
     let handle = format_subprocess_handle(pid, start_time);
     send_queued(
         event_sender,
@@ -278,9 +291,13 @@ async fn start_task(
     )
     .await?;
     let background_loc = loc.clone();
+    let span = parent_span.clone();
     let outputs = internal_task.outputs;
     let output_storage_name = internal_task.output_storage_name;
-    let task = tokio::task::spawn(async move { child.wait().instrument(parent_span).await });
+    let task = tokio::task::spawn(async move {
+        let _timer = OperationTimer::new("subprocess", "execution");
+        child.wait().instrument(parent_span).await
+    });
 
     abort_handles.insert((workflow_run_id, attempt, loc), task.abort_handle());
     let task = task
@@ -293,6 +310,7 @@ async fn start_task(
                     output_storage_name,
                     outputs,
                     stderr_file_path,
+                    span,
                     _worker_args: worker_args,
                 },
                 result
@@ -322,8 +340,10 @@ async fn process_tasks(
     let max_concurrency: usize = max_concurrency.into();
     let mut running: RunningFutures = FuturesUnordered::new();
     let mut pending: VecDeque<BackgroundTaskPlan> = VecDeque::with_capacity(MAX_PENDING_TASKS);
+    let mut queue_metrics = crate::monitoring::QueueTracker::new("subprocess");
 
     loop {
+        queue_metrics.record(pending.len(), running.len());
         tokio::select! {
             biased; // Prefer to deal with futures in the defined order.
             // Conditional guards on branches are always evaluated before evaluating their pattern.
@@ -349,6 +369,7 @@ async fn process_tasks(
             }
             // A task has completed
             Some((task, result)) = running.next() => {
+                let span = task.span.clone();
                 tracing::debug!(
                     workflow_run_id = %task.workflow_run_id,
                     attempt = %task.attempt,
@@ -378,7 +399,7 @@ async fn process_tasks(
                     task,
                     exit_code,
                 )
-                .await
+                .instrument(span).await
                 .expect("Failed to complete task");
             }
             // We have space for a new task and there is at least one task pending.
@@ -656,6 +677,19 @@ impl Executor for SubprocessExecutor {
             let mut task_sender = self.task_sender.clone();
 
             for task_plan in task_plans {
+                let parent_span = tracing::info_span!(
+                    "task.execute",
+                    run_id = %task_plan.workflow_run_id,
+                    attempt = task_plan.attempt,
+                    location = %task_plan.loc,
+                    worker = %task_plan.worker_name,
+                    task = %task_plan.task_name,
+                    executor = "subprocess",
+                    launch.id = tracing::field::Empty,
+                    process.pid = tracing::field::Empty,
+                    queue.seconds = tracing::field::Empty,
+                );
+                let _timer = OperationTimer::new("subprocess", "prepare");
                 if !task_plan.resources.is_empty() {
                     tracing::warn!("Subprocess executor does not implement resources");
                 }
@@ -673,10 +707,14 @@ impl Executor for SubprocessExecutor {
                     .collect::<miette::Result<_>>()?;
                 let inputs = self
                     .build_inputs(&task_plan.inputs)
+                    .instrument(tracing::info_span!(parent: &parent_span, "task.input_staging"))
                     .await
                     .wrap_err("Failed to build task inputs")?;
                 let (outputs, output_paths) = self
                     .build_outputs(task_plan.outputs)
+                    .instrument(
+                        tracing::info_span!(parent: &parent_span, "task.output_reservation"),
+                    )
                     .await
                     .wrap_err("Failed to build task outputs")?;
 
@@ -725,7 +763,8 @@ impl Executor for SubprocessExecutor {
                         worker_args,
                         outputs,
                         handle: task_plan.task_handle,
-                        parent_span: tracing::Span::current(),
+                        parent_span,
+                        enqueued_at: std::time::Instant::now(),
                     })
                     .await
                     .into_diagnostic()

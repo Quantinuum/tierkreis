@@ -14,6 +14,7 @@ pub use crate::asset_storage::interface::{AssetKey, AssetKind, AssetSpec, AssetS
 use std::hash::BuildHasher;
 use std::{collections::HashMap, sync::Arc};
 
+use crate::monitoring::{OperationTimer, record_asset_reuse, record_io_bytes};
 use miette::{Context, IntoDiagnostic, miette};
 
 /// [`AssetStorageRegistry`] is sharable mapping of configured [`AssetStorage`] names
@@ -269,6 +270,7 @@ pub async fn transfer_assets<S: BuildHasher>(
     storage_name_to: &str,
     assets_from: &HashMap<String, AssetSpec, S>,
 ) -> miette::Result<HashMap<String, AssetSpec>> {
+    let _timer = OperationTimer::new("asset", "transfer");
     let storage_to = registry.get(storage_name_to).ok_or_else(|| {
         miette!("Cannot find AssetStorage in AssetStorageRegistry with name: {storage_name_to}")
     })?;
@@ -276,6 +278,7 @@ pub async fn transfer_assets<S: BuildHasher>(
     let mut transferred = HashMap::new();
     for (name, asset_from) in assets_from {
         if asset_from.storage_name == storage_name_to {
+            record_asset_reuse();
             transferred.insert(name.clone(), asset_from.clone());
         } else {
             let storage_name_from = &asset_from.storage_name;
@@ -287,12 +290,14 @@ pub async fn transfer_assets<S: BuildHasher>(
                 .load(&asset_from.asset_key)
                 .await
                 .wrap_err("Failed to load asset")?;
+            let copied_bytes = asset.len();
 
             let asset_key = AssetKey::new();
             let kind = storage_to
                 .save(&asset_key, asset)
                 .await
                 .wrap_err("Failed to save asset")?;
+            record_io_bytes("copy", copied_bytes);
             transferred.insert(
                 name.clone(),
                 AssetSpec {

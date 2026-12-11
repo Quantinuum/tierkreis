@@ -4,13 +4,13 @@ The runtime module defines the entrypoint to running Workflows.
 use std::{
     collections::{HashMap, HashSet},
     hash::BuildHasher,
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 use futures::{Stream, StreamExt};
 use miette::{Diagnostic, IntoDiagnostic, miette};
 use tokio::sync::watch;
-use tracing::warn;
+use tracing::{Instrument, warn};
 use uuid::Uuid;
 
 #[cfg(unix)]
@@ -19,21 +19,13 @@ use crate::{
     asset_storage::{
         AssetStorage, AssetStorageRegistry, FileAssetStorage, InMemoryStorage, load_assets,
         save_assets,
-    },
-    event::{NodeStatus, RuntimeEvent, WorkflowRunEvent},
-    executor::{
+    }, event::{NodeStatus, RuntimeEvent, WorkflowRunEvent}, executor::{
         Executor, ExecutorRegistry, HPCExecutor, InMemoryExecutor, PbsWrapper, PjsubWrapper,
         SlurmWrapper, SubprocessExecutor, hpc::spec::ScriptTemplates, nexus::NexusExecutor,
-    },
-    graph::WorkflowGraph,
-    location::Location,
-    monitoring::{flush_logs, init_logging_and_tracing},
-    orchestrator::{OrchestrationContext, Orchestrator},
-    state::{
+    }, graph::WorkflowGraph, location::Location, monitoring::{OperationTimer, flush_logs, init_logging_and_tracing}, orchestrator::{OrchestrationContext, Orchestrator}, state::{
         InMemoryRuntimeState, RuntimeState, RuntimeWatchState, SqliteRuntimeState,
         interface::{NodeState, WorkflowRunStateSummary},
-    },
-    workflow_state_query::find_subgraph_input,
+    }, workflow_state_query::find_subgraph_input,
 };
 
 mod config;
@@ -43,6 +35,7 @@ pub use config::RuntimeConfig;
 use config::{AssetStorageConfig, ExecutorConfig, HpcSchedulerConfig, RuntimeStateConfig};
 
 const RUN_PROFILE_METADATA_KEY: &str = "tierkreis.profile";
+type AttemptSpans = Arc<Mutex<HashMap<(Uuid, u32), tracing::Span>>>;
 
 impl RuntimeConfig {
     pub(crate) async fn persistent_viewer_state(&self) -> miette::Result<Arc<dyn RuntimeState>> {
@@ -90,6 +83,7 @@ pub struct Runtime {
     asset_storage_registry: AssetStorageRegistry,
     default_storage_name: String,
     resources: ResourceSettings,
+    attempt_spans: AttemptSpans,
 
     background_task: Option<AbortOnDrop>,
 }
@@ -149,6 +143,7 @@ impl Runtime {
             asset_storage_registry,
             default_storage_name: config.default_storage_name.clone(),
             resources: config.resources.clone(),
+            attempt_spans: AttemptSpans::default(),
             background_task: None,
         };
 
@@ -164,6 +159,7 @@ impl Runtime {
 
         let stream = self.orchestrator.listen()?;
         let state = self.state.clone();
+        let attempt_spans = self.attempt_spans.clone();
         let task = AbortOnDrop(tokio::spawn(async move {
             tokio::select! {
                 sig = tokio::signal::ctrl_c() => {
@@ -180,7 +176,7 @@ impl Runtime {
                         }
                     }
                 }
-                res = Self::process_events(state, stream) => {
+                res = Self::process_events(state, stream, attempt_spans) => {
                     match res {
                         Ok(()) => {},
                         Err(err) => {
@@ -267,10 +263,25 @@ impl Runtime {
         Ok((run_id, attempt))
     }
 
+    fn attempt_span(
+        spans: &AttemptSpans,
+        run_id: Uuid,
+        attempt: u32,
+        workflow_id: Uuid,
+    ) -> miette::Result<tracing::Span> {
+        let mut spans = spans
+            .lock()
+            .map_err(|error| miette!("Failed to lock workflow spans: {error}"))?;
+        Ok(spans.entry((run_id, attempt)).or_insert_with(
+            || tracing::info_span!(parent: None, "workflow.attempt", %run_id, attempt, %workflow_id),
+        ).clone())
+    }
+
     #[allow(clippy::too_many_lines)]
     async fn process_events(
         state: Arc<dyn RuntimeState>,
         mut stream: impl Stream<Item = RuntimeEvent> + Unpin,
+        attempt_spans: AttemptSpans,
     ) -> miette::Result<()> {
         while let Some(event) = stream.next().await {
             match event {
@@ -383,7 +394,12 @@ impl Runtime {
                             }
                         }
                     }
-                    workflow_state.write(event).await?;
+                    let _timer = OperationTimer::new("runtime", "persist_event");
+                    let span =
+                        Self::attempt_span(&attempt_spans, workflow_run_id, attempt, workflow_id)?;
+                    workflow_state.write(event)
+                        .instrument(tracing::info_span!(parent: &span, "state.write_event", run_id = %workflow_run_id, attempt))
+                        .await?;
                 }
             }
         }
@@ -411,6 +427,10 @@ impl Runtime {
                 updated.active_runs.iter().copied().collect()
             };
             contexts.retain(|key, _| active_runs.contains(key));
+            self.attempt_spans
+                .lock()
+                .map_err(|error| miette!("Failed to lock workflow spans: {error}"))?
+                .retain(|key, _| active_runs.contains(key));
 
             for (run_id, attempt) in active_runs {
                 let workflow_run_state =
@@ -439,13 +459,19 @@ impl Runtime {
                     context
                 };
 
-                let actions = self
-                    .orchestrator
-                    .build_actions(context, workflow_graph)
-                    .await?;
-                self.orchestrator
-                    .perform_actions(run_id, attempt, actions)
-                    .await?;
+                let span = Self::attempt_span(&self.attempt_spans, run_id, attempt, workflow_id)?;
+                async {
+                    let _timer = OperationTimer::new("runtime", "schedule");
+                    let actions = self
+                        .orchestrator
+                        .build_actions(context, workflow_graph)
+                        .await?;
+                    self.orchestrator
+                        .perform_actions(run_id, attempt, actions)
+                        .await
+                }
+                .instrument(span)
+                .await?;
             }
             state_recv.changed().await.into_diagnostic()?;
         }
