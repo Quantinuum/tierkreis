@@ -130,6 +130,7 @@ impl RuntimeConfig {
                         subprocess_storage_name: "tempfile".to_string(),
                         output_storage_name: "memory".to_string(),
                         worker_commands: WorkerCommands::new(),
+                        max_concurrent_tasks: None,
                     },
                 ),
             ]
@@ -184,6 +185,7 @@ impl Default for RuntimeConfig {
                         subprocess_storage_name: "file".to_string(),
                         output_storage_name: "file".to_string(),
                         worker_commands: WorkerCommands::new(),
+                        max_concurrent_tasks: None,
                     },
                 ),
             ]
@@ -218,6 +220,7 @@ pub(super) enum ExecutorConfig {
     Subprocess {
         subprocess_storage_name: String,
         output_storage_name: String,
+        max_concurrent_tasks: Option<usize>,
         #[serde(default)]
         worker_commands: HashMap<String, Vec<String>>,
     },

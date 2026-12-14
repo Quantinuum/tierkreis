@@ -462,6 +462,7 @@ impl SubprocessExecutor {
         subprocess_storage_name: &str,
         output_storage_name: &str,
         worker_commands: WorkerCommands,
+        max_concurrent_tasks: Option<usize>,
     ) -> miette::Result<Self> {
         if let Some(subprocess_storage) = asset_storage_registry.get(subprocess_storage_name) {
             let subprocess_storage: &dyn Any = subprocess_storage as &dyn Any;
@@ -478,6 +479,10 @@ impl SubprocessExecutor {
             return Err(miette!("output_storage_name not in registry"));
         }
         validate_worker_commands(&worker_commands)?;
+        let max_concurrency = match max_concurrent_tasks.and_then(NonZero::new) {
+            Some(max_concurrency) => max_concurrency,
+            None => std::thread::available_parallelism().into_diagnostic()?,
+        };
 
         let background_asset_storage_registry = Arc::clone(asset_storage_registry);
         let (task_sender, task_receiver) = mpsc::channel(64);
@@ -491,7 +496,7 @@ impl SubprocessExecutor {
             background_asset_storage_registry,
             worker_commands,
             abort_handles,
-            std::thread::available_parallelism().into_diagnostic()?,
+            max_concurrency,
         ));
 
         let asset_storage_registry = Arc::clone(asset_storage_registry);
@@ -791,7 +796,7 @@ mod tests {
     async fn subprocess_workers() -> miette::Result<()> {
         let (registry, _, _) = test_storage_registry(vec![], vec![]).await;
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let workers = executor.workers().await?;
 
@@ -842,6 +847,7 @@ mod tests {
             "file",
             output_storage_name,
             WorkerCommands::new(),
+            None,
         )?;
 
         let stream = executor.listen()?;
@@ -921,6 +927,7 @@ mod tests {
             "file",
             output_storage_name,
             WorkerCommands::new(),
+            None,
         )?;
 
         let stream = executor.listen()?;
@@ -1014,6 +1021,7 @@ mod tests {
             "file",
             output_storage_name,
             WorkerCommands::new(),
+            None,
         )?;
 
         let stream = executor.listen()?;
@@ -1091,6 +1099,105 @@ mod tests {
         Ok(())
     }
 
+    #[rstest]
+    #[case("memory")]
+    #[case("file")]
+    #[tokio::test]
+    async fn execute_subprocess_respects_max_concurrent_tasks(
+        #[case] output_storage_name: &str,
+    ) -> miette::Result<()> {
+        let (registry, input_sets, _dir) = test_storage_registry(
+            vec![
+                json!({"greeting": "hello ", "subject": "dave"}),
+                json!({"greeting": "hi ", "subject": "steve"}),
+            ],
+            vec![],
+        )
+        .await;
+        let mut outputs = HashSet::new();
+        outputs.insert("value".to_string());
+
+        let loc1 = Location::from_usize_iter([0]);
+        let loc2 = Location::from_usize_iter([1]);
+        let task_plans = vec![
+            TaskPlan {
+                loc: loc1.clone(),
+                worker_name: "hello-world-worker".to_string(),
+                task_name: "greet".to_string(),
+                inputs: input_sets[0].clone(),
+                outputs: outputs.clone(),
+                ..Default::default()
+            },
+            TaskPlan {
+                loc: loc2.clone(),
+                worker_name: "hello-world-worker".to_string(),
+                task_name: "greet".to_string(),
+                inputs: input_sets[1].clone(),
+                outputs,
+                ..Default::default()
+            },
+        ];
+        let executor = SubprocessExecutor::try_new(
+            &registry,
+            "file",
+            output_storage_name,
+            WorkerCommands::new(),
+            Some(1),
+        )?;
+
+        let stream = executor.listen()?;
+        executor.execute(task_plans).await?;
+        let events = stream.take(8).collect::<Vec<_>>().await;
+        assert_eq!(events.len(), 8);
+
+        let running_indices: Vec<_> = events
+            .iter()
+            .enumerate()
+            .filter_map(|(index, event)| {
+                let RuntimeEvent::WorkflowRun {
+                    event: WorkflowRunEvent::NodeEvents(node_events),
+                    ..
+                } = event
+                else {
+                    return None;
+                };
+                let node_event = &node_events[0];
+                matches!(node_event.status, NodeStatus::Running { .. })
+                    .then_some((index, node_event.loc.clone()))
+            })
+            .collect();
+        assert_eq!(running_indices.len(), 2);
+
+        let complete_indices: Vec<_> = events
+            .iter()
+            .enumerate()
+            .filter_map(|(index, event)| {
+                let RuntimeEvent::WorkflowRun {
+                    event: WorkflowRunEvent::NodeEvents(node_events),
+                    ..
+                } = event
+                else {
+                    return None;
+                };
+                let node_event = &node_events[0];
+                matches!(node_event.status, NodeStatus::Complete { .. })
+                    .then_some((index, node_event.loc.clone()))
+            })
+            .collect();
+        assert_eq!(complete_indices.len(), 2);
+
+        let first_running = &running_indices[0];
+        let second_running = &running_indices[1];
+        let first_complete = complete_indices
+            .iter()
+            .find(|(_, loc)| loc == &first_running.1)
+            .unwrap()
+            .0;
+        assert!(first_complete < second_running.0);
+
+        Ok(())
+    }
+
     // Test that we can launch a task and listen for
     // the status changes even if we launch the task before
     // we start listening to the executor.
@@ -1115,7 +1222,7 @@ mod tests {
             ..Default::default()
         }];
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         executor.execute(task_plans).await?;
         let stream = executor.listen()?;
@@ -1177,7 +1284,7 @@ mod tests {
             ..Default::default()
         }];
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let stream = executor.listen()?;
         executor.execute(task_plans).await?;
@@ -1233,7 +1340,7 @@ mod tests {
             ..Default::default()
         }];
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let stream = executor.listen()?;
         executor.execute(task_plans).await?;
@@ -1283,7 +1390,7 @@ mod tests {
             ..Default::default()
         }];
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let mut stream = executor.listen()?;
         executor.execute(task_plans).await?;
@@ -1335,7 +1442,7 @@ mod tests {
     async fn execute_subprocess_cancel_non_existent() -> miette::Result<()> {
         let (registry, _, _) = test_storage_registry(vec![], vec![]).await;
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let loc = Location::from_usize_iter([0]);
         executor.cancel(Uuid::nil(), 0, vec![loc]).await?;
@@ -1367,7 +1474,7 @@ mod tests {
             ..Default::default()
         }];
         let executor =
-            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new())?;
+            SubprocessExecutor::try_new(&registry, "file", "file", WorkerCommands::new(), None)?;
 
         let stream = executor.listen()?;
         executor.execute(task_plans).await?;
@@ -1430,6 +1537,7 @@ mod tests {
                 "hello-world-worker".to_string(),
                 vec!["env".to_string(), "tkr-hello-world-worker".to_string()],
             )]),
+            None,
         )?;
         let stream = executor.listen()?;
         executor
