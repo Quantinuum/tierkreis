@@ -629,7 +629,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No logs found for node. */
+            /** @description No logs found for workflow run or node. */
             404: {
                 headers: {
                     [name: string]: unknown;
