@@ -108,7 +108,10 @@ export const restartNode = async (
 };
 
 export const useInfoQuery = () => $api.useQuery("get", "/api/info");
-export const useWorkflowsQuery = () => $api.useQuery("get", "/api/workflows/");
+export const useWorkflowsQuery = (pollingInterval?: number) =>
+  $api.useQuery("get", "/api/workflows/", /* request options = */undefined , {
+    refetchInterval: pollingInterval ?? false,
+  });
 export const useWorkflowGraphQuery = (workflow_id: string, locs: string[]) =>
   $api.useQuery("get", "/api/workflows/{workflow_id}/graphs", {
     params: { path: { workflow_id }, query: { locs } },
