@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MonitorIndexRouteImport } from './routes/monitor/index'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
 import { Route as RunsWridNodesLocIndexRouteImport } from './routes/runs/_.$wrid.nodes.$loc/index'
 import { Route as WorkflowsWidNodesLocIndexRouteImport } from './routes/workflows/_.$wid.nodes.$loc/index'
@@ -17,6 +18,11 @@ import { Route as WorkflowsWidNodesLocIndexRouteImport } from './routes/workflow
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MonitorIndexRoute = MonitorIndexRouteImport.update({
+  id: '/monitor/',
+  path: '/monitor/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
@@ -38,12 +44,14 @@ const WorkflowsWidNodesLocIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/monitor/': typeof MonitorIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
   '/runs/$wrid/nodes/$loc/': typeof RunsWridNodesLocIndexRoute
   '/workflows/$wid/nodes/$loc/': typeof WorkflowsWidNodesLocIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/monitor': typeof MonitorIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
   '/runs/$wrid/nodes/$loc': typeof RunsWridNodesLocIndexRoute
   '/workflows/$wid/nodes/$loc': typeof WorkflowsWidNodesLocIndexRoute
@@ -51,6 +59,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/monitor/': typeof MonitorIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
   '/runs/_/$wrid/nodes/$loc/': typeof RunsWridNodesLocIndexRoute
   '/workflows/_/$wid/nodes/$loc/': typeof WorkflowsWidNodesLocIndexRoute
@@ -59,15 +68,21 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/monitor/'
     | '/workflows/'
     | '/runs/$wrid/nodes/$loc/'
     | '/workflows/$wid/nodes/$loc/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/workflows' | '/runs/$wrid/nodes/$loc' | '/workflows/$wid/nodes/$loc'
+    | '/'
+    | '/monitor'
+    | '/workflows'
+    | '/runs/$wrid/nodes/$loc'
+    | '/workflows/$wid/nodes/$loc'
   id:
     | '__root__'
     | '/'
+    | '/monitor/'
     | '/workflows/'
     | '/runs/_/$wrid/nodes/$loc/'
     | '/workflows/_/$wid/nodes/$loc/'
@@ -75,6 +90,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  MonitorIndexRoute: typeof MonitorIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
   RunsWridNodesLocIndexRoute: typeof RunsWridNodesLocIndexRoute
   WorkflowsWidNodesLocIndexRoute: typeof WorkflowsWidNodesLocIndexRoute
@@ -87,6 +103,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/monitor/': {
+      id: '/monitor/'
+      path: '/monitor'
+      fullPath: '/monitor/'
+      preLoaderRoute: typeof MonitorIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows/': {
@@ -115,6 +138,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  MonitorIndexRoute: MonitorIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
   RunsWridNodesLocIndexRoute: RunsWridNodesLocIndexRoute,
   WorkflowsWidNodesLocIndexRoute: WorkflowsWidNodesLocIndexRoute,
