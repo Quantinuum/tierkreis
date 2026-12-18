@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkflowsQuery } from "@/data/api";
 import type { WorkflowDisplay } from "@/data/api_types";
 import { cn } from "@/lib/utils";
+import { AttemptHistory } from "./AttemptHistory";
 import { RunSummary } from "./RunSummary";
 
 const runMetrics = [
@@ -43,14 +44,14 @@ export default function MonitorPage() {
         {isError && (
           <p role="alert" className="text-sm text-nexus-red">
             {summary
-              ? "Could not refresh run metrics. Showing the last available counts."
-              : "Could not load run metrics."}
+              ? "Could not refresh monitoring data. Showing the last available data."
+              : "Could not load monitoring data."}
           </p>
         )}
         {!summary && !isError && (
-          <p role="status" className="text-sm text-muted-foreground">Loading run metrics…</p>
+          <p role="status" className="text-sm text-muted-foreground">Loading monitoring data…</p>
         )}
-        {summary && (
+        {data && summary && (
           <>
             <div className="grid gap-4 sm:grid-cols-3">
               {runMetrics.map(({ key, label }) => (
@@ -70,6 +71,7 @@ export default function MonitorPage() {
               ))}
             </div>
             <RunSummary summary={summary} />
+            <AttemptHistory workflows={data} />
           </>
         )}
       </div>
