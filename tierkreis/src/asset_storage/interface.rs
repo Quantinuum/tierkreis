@@ -6,6 +6,7 @@ use std::{fmt::Display, path::PathBuf, str::FromStr, time::SystemTime};
 
 use futures::future::BoxFuture;
 use miette::{Context, IntoDiagnostic, miette};
+use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
 
@@ -14,7 +15,7 @@ use uuid::Uuid;
 ///
 /// For instance the [`SubprocessExecutor`][crate::executor::SubprocessExecutor] struct requires that
 /// Task inputs and outputs are of [`AssetKind::File`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum AssetKind {
     /// An Asset that is stored in memory during Workflow execution.
@@ -63,7 +64,7 @@ impl Display for AssetKind {
 ///
 /// The Asset may not have been persisted yet depending on the Workflow execution
 /// and Executors may wish to reserve [`AssetSpec`]s for Tasks.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AssetSpec {
     /// The kind of Asset that should be saved.
     pub kind: AssetKind,
@@ -89,7 +90,7 @@ impl AssetSpec {
 }
 
 /// [`AssetKey`] is a unique key for storing Assets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AssetKey(Uuid);
 
 impl AssetKey {

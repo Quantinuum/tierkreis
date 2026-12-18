@@ -30,7 +30,7 @@ use crate::{
     location::Location,
     state::{
         WorkflowRunState,
-        interface::{NodeState, RuntimeState},
+        interface::{NodeState, RuntimeState, TaskIntent},
     },
 };
 use crate::{state::interface::WorkflowRunStateSummary, workflow_state_query::NodeCopyFilter};
@@ -41,6 +41,7 @@ struct RunAttemptState {
     workflow_id: Uuid,
     inputs: HashMap<Location, HashMap<String, AssetSpec>>,
     nodes: HashMap<Location, NodeState>,
+    task_intents: HashMap<Location, TaskIntent>,
     metadata: HashMap<String, String>,
     started_time: Option<chrono::DateTime<Utc>>,
     queued_time: Option<chrono::DateTime<Utc>>,
@@ -527,6 +528,52 @@ impl WorkflowRunState for InMemoryWorkflowRunState {
             }
         });
         future::ok(()).boxed()
+    }
+
+    fn commit_plan(
+        &self,
+        events: Vec<NodeEvent>,
+        intents: Vec<TaskIntent>,
+    ) -> BoxFuture<'_, miette::Result<()>> {
+        async move {
+            let mut run = self
+                .global_state
+                .runs
+                .get_mut(&(self.run_id, self.attempt))
+                .ok_or_else(|| miette!("Workflow run not found"))?;
+            let mut seen: HashMap<&Location, &TaskIntent> = HashMap::new();
+            for intent in &intents {
+                intent.validate_for_attempt(self.run_id, self.attempt)?;
+                if let Some(existing) = run.task_intents.get(&intent.plan.loc)
+                    && (existing.executor != intent.executor || existing.plan != intent.plan)
+                {
+                    return Err(miette!("Conflicting task intent at {}", intent.plan.loc));
+                }
+                if let Some(existing) = seen.insert(&intent.plan.loc, intent)
+                    && (existing.executor != intent.executor || existing.plan != intent.plan)
+                {
+                    return Err(miette!("Conflicting task intent at {}", intent.plan.loc));
+                }
+            }
+            for intent in intents {
+                run.task_intents
+                    .entry(intent.plan.loc.clone())
+                    .or_insert(intent);
+            }
+            handle_node_events(run, events);
+            self.update_sender.send_modify(|watch| {
+                watch.active_runs.insert((self.run_id, self.attempt));
+            });
+            Ok(())
+        }
+        .boxed()
+    }
+
+    fn read_task_intent<'a>(
+        &'a self,
+        location: &'a Location,
+    ) -> BoxFuture<'a, miette::Result<Option<TaskIntent>>> {
+        async move { Ok(self.get_run_state()?.task_intents.get(location).cloned()) }.boxed()
     }
 
     #[instrument]

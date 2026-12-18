@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use futures::future::BoxFuture;
 use futures::stream::BoxStream;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -19,7 +20,7 @@ pub type UniqueLocState = (Uuid, u32, Location, NodeStatus);
 pub type UniqueNodeHandle = (Uuid, u32, Location, TaskHandle);
 
 /// [`TaskPlan`] describes how a Task should be executed on an Executor.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct TaskPlan {
     /// The workflow run id that this Task was created for.
     pub workflow_run_id: Uuid,

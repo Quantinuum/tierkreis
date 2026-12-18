@@ -22,7 +22,7 @@ use serde_json;
 
 use crate::asset_storage::AssetSpec;
 use crate::location::Location;
-use crate::state::interface::WorkflowRunStateSummary;
+use crate::state::interface::{TaskIntent, WorkflowRunStateSummary};
 use crate::state::models::{
     NewNodeOutput, NewWorkflow, NewWorkflowRun, NewWorkflowRunInput, NodeOutput, NodeState,
     UpsertNodeState, UpsertWorkflowRun, Workflow, WorkflowRun, WorkflowRunAttempt,
@@ -912,6 +912,83 @@ define_sql_function!(
     /// Validate that x is valid JSON and return the string representation.
     fn json(x: Binary) -> Text;
 );
+
+/// Read a persisted task intent.
+///
+/// # Errors
+///
+/// Returns an error when the query fails or the stored task plan is invalid.
+pub async fn read_task_intent(
+    conn: &mut impl AsyncConnection<Backend = Sqlite>,
+    run_id: uuid::Uuid,
+    attempt: u32,
+    location: &Location,
+) -> miette::Result<Option<TaskIntent>> {
+    use crate::state::schema::task_intents::dsl as ti;
+
+    let attempt_i32 = i32::try_from(attempt)
+        .into_diagnostic()
+        .wrap_err_with(|| miette!("Attempt value {attempt} does not fit into i32"))?;
+    let row = ti::task_intents
+        .filter(ti::run_id.eq(run_id.to_string()))
+        .filter(ti::attempt.eq(attempt_i32))
+        .filter(ti::node_location.eq(location.to_string()))
+        .select(json(ti::taskplan))
+        .first::<String>(conn)
+        .await
+        .optional()
+        .into_diagnostic()?;
+
+    row.map(|taskplan| {
+        let intent: TaskIntent = serde_json::from_str(&taskplan)
+            .into_diagnostic()
+            .wrap_err("Invalid stored task plan")?;
+        if intent.plan.workflow_run_id != run_id
+            || intent.plan.attempt != attempt
+            || intent.plan.loc != *location
+            || intent.plan.task_handle.is_some()
+        {
+            return Err(miette!("Invalid task intent identity at {location}"));
+        }
+        Ok(intent)
+    })
+    .transpose()
+}
+
+/// Insert a serialized task intent.
+///
+/// # Errors
+///
+/// Returns an error when serialization or insertion fails.
+pub async fn insert_task_intent(
+    conn: &mut impl AsyncConnection<Backend = Sqlite>,
+    intent: &TaskIntent,
+) -> miette::Result<()> {
+    use crate::state::schema::task_intents::dsl as ti;
+
+    let attempt = i32::try_from(intent.plan.attempt)
+        .into_diagnostic()
+        .wrap_err_with(|| {
+            miette!(
+                "Attempt value {} does not fit into i32",
+                intent.plan.attempt
+            )
+        })?;
+    let taskplan = serde_json::to_vec(intent).into_diagnostic()?;
+
+    diesel::insert_into(ti::task_intents)
+        .values((
+            ti::run_id.eq(intent.plan.workflow_run_id.to_string()),
+            ti::attempt.eq(attempt),
+            ti::node_location.eq(intent.plan.loc.to_string()),
+            ti::taskplan.eq(jsonb(taskplan)),
+        ))
+        .execute(conn)
+        .await
+        .into_diagnostic()?;
+
+    Ok(())
+}
 
 /// Read the persisted metadata for a workflow run.
 ///

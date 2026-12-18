@@ -6,6 +6,7 @@ use diesel::backend::Backend;
 use diesel::sqlite::Sqlite;
 use miette::{IntoDiagnostic, miette};
 use portgraph::NodeIndex;
+use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use diesel::deserialize::{self, FromSql};
@@ -14,7 +15,7 @@ use diesel::sql_types::Text;
 use diesel::{AsExpression, FromSqlRow};
 
 /// A component of the path for a [`Location`].
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum LocationComponent {
     /// The [`NodeIndex`] of a Node in a Graph or Subgraph inside a higher order node.
     Node {
@@ -90,7 +91,9 @@ pub enum LocationKind {
 ///
 /// * The "root" of the Graph itself (if the path is empty).
 /// * A specific node in a Graph or a Subgraph inside a higher order node.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Default, AsExpression, FromSqlRow)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, Hash, Default, AsExpression, FromSqlRow, Serialize, Deserialize,
+)]
 #[diesel(sql_type = Text)]
 pub struct Location(Vec<LocationComponent>);
 
