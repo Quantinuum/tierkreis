@@ -4,7 +4,6 @@ import type { WorkflowDisplay } from "@/data/api_types";
 import { cn } from "@/lib/utils";
 import { AttemptHistory } from "./AttemptHistory";
 import { RunSummary } from "./RunSummary";
-import { WorkflowsTree } from "./WorkflowsTree";
 
 const runMetrics = [
   { key: "active", label: "Active runs" },
@@ -73,7 +72,6 @@ export default function MonitorPage() {
             </div>
             <RunSummary summary={summary} />
             <AttemptHistory workflows={data} />
-            <WorkflowsTree workflows={data} />
           </>
         )}
       </div>

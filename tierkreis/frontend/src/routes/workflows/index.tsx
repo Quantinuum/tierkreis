@@ -1,6 +1,6 @@
 import { useInfoQuery, useWorkflowsQuery } from "@/data/api";
 import { createFileRoute } from "@tanstack/react-router";
-import { WorkflowsTable } from "./-components/table";
+import { WorkflowsTree } from "./-components/WorkflowsTree";
 
 export const Route = createFileRoute("/workflows/")({
   component: RouteComponent,
@@ -14,8 +14,8 @@ function RouteComponent() {
   return (
     <div className="p-8">
       <div className="text-4xl pb-8">Tierkreis workflows</div>
-      <WorkflowsTable
-        data={data ?? []}
+      <WorkflowsTree
+        workflows={data ?? []}
         isLoading={data === undefined || infoData === undefined}
         targetVersion={infoData?.version ?? ""}
       />
