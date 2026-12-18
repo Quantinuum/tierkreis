@@ -39,6 +39,7 @@ use crate::{
     },
     graph::{NodeDefinition, ValuePresence, WorkflowGraph},
     location::Location,
+    monitoring::OperationTimer,
     resource_profiles::{ResolvedContext, ResourceProfiles},
     state::{WorkflowRunState, interface::NodeState},
     workflow_state_query::{collect_input, collect_inputs, load_subgraph_from_asset},
@@ -531,6 +532,7 @@ impl Orchestrator {
         context: OrchestrationContext,
         workflow_graph: Arc<WorkflowGraph>,
     ) -> Result<LocalBoxStream<'a, Result<Action, OrchestrationError>>, OrchestrationError> {
+        let _timer = OperationTimer::new("orchestrator", "plan");
         let node_states = Self::collect_node_states(&context, &workflow_graph).await?;
         let loc = context.parent_loc.with_node(workflow_graph.output_idx());
 
@@ -721,10 +723,12 @@ impl Orchestrator {
             .boxed_local())
     }
 
+    #[instrument(skip_all, err, name = "state.collect_nodes")]
     async fn collect_node_states(
         context: &OrchestrationContext,
         workflow_graph: &Arc<WorkflowGraph>,
     ) -> Result<NodeStates, OrchestrationError> {
+        let _timer = OperationTimer::new("state", "collect_nodes");
         context
             .workflow_run_state
             .read_many(
@@ -1572,6 +1576,7 @@ impl Orchestrator {
         mut actions: impl Stream<Item = Result<Action, OrchestrationError>> + Unpin,
     ) -> miette::Result<()> {
         let mut plan = ActionPlan::default();
+        let _timer = OperationTimer::new("orchestrator", "perform_actions");
         while let Some(res) = actions.next().await {
             match res {
                 Ok(Action { loc, kind }) => {
@@ -1653,12 +1658,14 @@ impl Orchestrator {
         self.apply_plan(workflow_run_id, attempt, plan).await
     }
 
+    #[instrument(skip(self, plan), fields(run_id = %workflow_run_id, attempt), err)]
     async fn apply_plan(
         &self,
         workflow_run_id: Uuid,
         attempt: u32,
         plan: ActionPlan,
     ) -> miette::Result<()> {
+        let _timer = OperationTimer::new("orchestrator", "dispatch_plans");
         let mut event_sender = self.event_sender.clone();
         let (node_events, tasks, set_workflow_state) = plan.into_parts();
 

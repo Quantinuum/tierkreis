@@ -2,9 +2,11 @@
 
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from inspect import Signature, signature
 from pathlib import Path
+from time import perf_counter
 from typing import NoReturn, TypeVar
 
 from opentelemetry import propagate, trace
@@ -38,6 +40,16 @@ class TierkreisWorkerError(TierkreisError):
 
 
 F = TypeVar("F", bound=Callable[..., PModel])
+
+
+@contextmanager
+def _trace(name: str) -> Generator[trace.Span, None, None]:
+    with trace.get_tracer(__name__).start_as_current_span(name) as span:
+        started = perf_counter()
+        try:
+            yield span
+        finally:
+            span.set_attribute("tierkreis.duration.seconds", perf_counter() - started)
 
 
 class Worker:
@@ -88,7 +100,9 @@ class Worker:
         bs: dict[str, bytes] = {}
         for k, p in inputs.items():
             try:
-                bs[k] = self.storage.read_input(p)
+                with _trace("worker.input.read") as span:
+                    bs[k] = self.storage.read_input(p)
+                    span.set_attribute("tierkreis.io.bytes", len(bs[k]))
             except EntryNotFoundError as e:
                 if not has_default(self.types[f.__name__].parameters[k]):
                     msg = f"Input {k} not found at {p}."
@@ -96,10 +110,11 @@ class Worker:
 
         args = {}
         for k, b in bs.items():
-            args[k] = ptype_from_bytes(
-                b,
-                self.types[f.__name__].parameters[k].annotation,
-            )
+            with _trace("worker.input.decode"):
+                args[k] = ptype_from_bytes(
+                    b,
+                    self.types[f.__name__].parameters[k].annotation,
+                )
         return args
 
     def _save_results(
@@ -111,8 +126,11 @@ class Worker:
         d = dict_from_pmodel(results)
         ret = annotations_from_pmodel(signature(f).return_annotation)
         for result_name, path in outputs.items():
-            bs = bytes_from_ptype(d[result_name], ret[result_name])
-            self.storage.write_output(path, bs)
+            with _trace("worker.output.encode"):
+                bs = bytes_from_ptype(d[result_name], ret[result_name])
+            with _trace("worker.output.write") as span:
+                self.storage.write_output(path, bs)
+                span.set_attribute("tierkreis.io.bytes", len(bs))
 
     def add_types(self, func: WorkerFunction) -> None:
         """Add the types of a function to the worker.
@@ -152,7 +170,8 @@ class Worker:
 
             def wrapper(node_definition: WorkerCallArgs) -> None:
                 kwargs = self._load_args(func, node_definition.inputs)
-                results = func(**kwargs)
+                with _trace("worker.compute"):
+                    results = func(**kwargs)
                 self._save_results(func, node_definition.outputs, results)
 
             self.functions[func.__name__] = wrapper
@@ -167,19 +186,38 @@ class Worker:
         :type worker_definition_path: Path
         :raises TierkreisError: When the function execution results in an error.
         """
-        node_definition = self.storage.read_call_args(worker_definition_path)
-        logger.debug(node_definition.model_dump())
-        ctx = propagate.extract(os.environ)
+        ctx = propagate.extract({
+            key.lower(): value
+            for key, value in os.environ.items()
+            if key.lower() in {"traceparent", "tracestate", "baggage"}
+        })
         tracer = trace.get_tracer(self.name)
 
         def _check_function(msg: str) -> NoReturn:
             raise TierkreisError(msg)
 
         with tracer.start_as_current_span(
-            node_definition.function_name,
+            "worker.call",
             context=ctx,
-            attributes={"tierkreis.worker.name": self.name},
-        ):
+            attributes={
+                "tierkreis.worker.name": self.name,
+                "process.pid": os.getpid(),
+                **{
+                    f"tierkreis.{name}": os.environ[key]
+                    for name, key in {
+                        "run.id": "TKR_RUN_ID",
+                        "attempt": "TKR_ATTEMPT",
+                        "location": "TKR_LOCATION",
+                        "launch.id": "TKR_LAUNCH_ID",
+                        "job.id": "SLURM_JOB_ID",
+                    }.items()
+                    if key in os.environ
+                },
+            },
+        ) as span:
+            with _trace("worker.arguments.read"):
+                node_definition = self.storage.read_call_args(worker_definition_path)
+            span.set_attribute("tierkreis.task.name", node_definition.function_name)
             try:
                 function = self.functions.get(node_definition.function_name, None)
                 if function is None:
@@ -227,10 +265,12 @@ class Worker:
 
         otel_provider = self._set_up_otel()
 
-        if argv[1] == "--stubs-path":
-            self.namespace.write_stubs(Path(argv[2]))
-        else:
-            self.run(Path(argv[1]))
+        try:
+            if argv[1] == "--stubs-path":
+                self.namespace.write_stubs(Path(argv[2]))
+            else:
+                self.run(Path(argv[1]))
+        finally:
             logger.removeHandler(handler)
             if otel_provider is not None:
                 from opentelemetry.sdk.trace import TracerProvider
@@ -241,8 +281,10 @@ class Worker:
     def _set_up_otel(self) -> trace.TracerProvider | None:
         """Set up OpenTelemetry tracing for the worker."""
         otel_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
-        if otel_endpoint is None:
-            logger.warning("OTEL_EXPORTER_OTLP_ENDPOINT not set, tracing disabled")
+        if otel_endpoint is None or os.getenv("TKR_WORKER_TRACES") == "0":
+            logger.warning(
+                "Worker tracing disabled: endpoint absent or TKR_WORKER_TRACES=0"
+            )
             return None
 
         from opentelemetry import trace
