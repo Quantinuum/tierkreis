@@ -4,7 +4,7 @@ version = "0.2.0"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.4",
-    "pytket>=2.9.3",
+    "pytket>=2.18.6",
     "pytket-qiskit>=0.79.0",
     "qiskit-ibm-runtime>=0.52.1",
     "tierkreis",

@@ -22,7 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 stubs = [
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 [dependency-groups]
